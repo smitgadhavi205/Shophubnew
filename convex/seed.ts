@@ -124,7 +124,7 @@ export const seedProducts = mutation({
           weight: "285g",
           material: "Mesh and synthetic leather",
           color: "Black/White",
-          sole: "Rubber with Air Max cushioning",
+          care_instructions: "Machine washable, air dry recommended",
         },
         inventory: 45,
         isActive: true,
@@ -224,7 +224,7 @@ export const seedProducts = mutation({
           weight: "320g",
           material: "Primeknit textile",
           color: "Core Black",
-          sole: "Continental rubber with Boost",
+          care_instructions: "Hand wash recommended, air dry",
         },
         inventory: 38,
         isActive: true,
@@ -244,7 +244,7 @@ export const seedProducts = mutation({
           weight: "400g",
           material: "Canvas",
           color: "White",
-          sole: "Rubber",
+          care_instructions: "Spot clean only",
         },
         inventory: 120,
         isActive: true,
@@ -294,5 +294,38 @@ export const seedAll = mutation({
     await ctx.runMutation(api.seed.seedCategories, {});
     await ctx.runMutation(api.seed.seedProducts, {});
     return "All data seeded successfully";
+  },
+});
+
+// Set any user as admin by email
+export const setAdminByEmail = mutation({
+  args: { email: v.string() },
+  handler: async (ctx, args) => {
+    const user = await ctx.db
+      .query("users")
+      .filter((q) => q.eq(q.field("email"), args.email))
+      .unique();
+    
+    if (!user) {
+      return "User not found with email: " + args.email;
+    }
+    
+    // Check if profile exists
+    const profile = await ctx.db
+      .query("userProfiles")
+      .withIndex("by_user", (q) => q.eq("userId", user._id))
+      .unique();
+    
+    if (profile) {
+      await ctx.db.patch(profile._id, { role: "admin" });
+    } else {
+      await ctx.db.insert("userProfiles", {
+        userId: user._id,
+        role: "admin",
+        addresses: [],
+      });
+    }
+    
+    return "User " + args.email + " has been granted admin access";
   },
 });

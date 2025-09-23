@@ -1,0 +1,48 @@
+[
+  {
+    "name": "Sony WH-1000XM5",
+    "description": "Industry-leading noise canceling headphones",
+    "price": 399.99,
+    "originalPrice": 449.99,
+    "category": "Electronics",
+    "brand": "Sony",
+    "stock": 45,
+    "isActive": true,
+    "tags": ["headphones", "wireless", "noise-canceling"],
+    "specifications": {
+      "weight": "250g",
+      "color": "Black",
+      "material": "Plastic"
+    }
+  },
+  {
+    "name": "Canon EOS R6 Mark II",
+    "description": "Full-frame mirrorless camera with advanced features",
+    "price": 2499.99,
+    "originalPrice": 2699.99,
+    "category": "Electronics",
+    "brand": "Canon",
+    "inventory": 15,
+    "isActive": true,
+    "tags": ["camera", "mirrorless", "professional"],
+    "weight": "588g",
+    "color": "Black",
+    "material": "Magnesium Alloy"
+  },
+  {
+    "name": "Herman Miller Aeron Chair",
+    "description": "Ergonomic office chair with advanced postural support",
+    "price": 1395.00,
+    "category": "Furniture",
+    "brand": "Herman Miller",
+    "stock": 25,
+    "isActive": true,
+    "tags": ["chair", "ergonomic", "office"],
+    "specifications": {
+      "weight": "21kg",
+      "dimensions": "68.5 x 65 x 94-104 cm",
+      "color": "Graphite",
+      "material": "Polymer"
+    }
+  }
+]

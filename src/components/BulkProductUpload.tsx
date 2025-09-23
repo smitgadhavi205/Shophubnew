@@ -2,40 +2,6 @@ import { useState, useRef } from "react";
 import { useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { toast } from "sonner";
-import Papa from 'papaparse';
-
-const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-  const selectedFile = e.target.files?.[0];
-  if (!selectedFile) return;
-  
-  setFile(selectedFile);
-  setStatus("parsing");
-  
-  try {
-    if (uploadMethod === "csv") {
-      Papa.parse(selectedFile, {
-        header: true,
-        skipEmptyLines: true,
-        complete: async (results) => {
-          const result = await parseCSV({ products: results.data });
-          // Handle result...
-        },
-        error: (error) => {
-          setStatus("error");
-          toast.error("Failed to parse CSV");
-        }
-      });
-    }
-  } catch (error) {
-    // Handle error
-  }
-};
-
-
-
-
-
-
 
 type UploadMethod = "csv" | "json" | "form";
 type UploadStatus = "idle" | "parsing" | "uploading" | "success" | "error";
@@ -78,19 +44,19 @@ export function BulkProductUpload({ onBack }: { onBack: () => void }) {
       if (uploadMethod === "csv") {
         const result = await parseCSV({ csvContent: content });
         if (result.success) {
-          setParsedProducts(result.products);
-          setValidationErrors(result.errors || []);
+          setParsedProducts((result.products as any[]) || []);
+          setValidationErrors((result.errors as string[]) || []);
         } else {
-          setValidationErrors([result.error]);
+          setValidationErrors((result.error as string) ? [result.error as string] : []);
           setParsedProducts([]);
         }
       } else if (uploadMethod === "json") {
         const result = await parseJSON({ jsonContent: content });
         if (result.success) {
-          setParsedProducts(result.products);
-          setValidationErrors(result.errors || []);
+          setParsedProducts((result.products as any[]) || []);
+          setValidationErrors((result.errors as string[]) || []);
         } else {
-          setValidationErrors([result.error]);
+          setValidationErrors((result.error as string) ? [result.error as string] : []);
           setParsedProducts([]);
         }
       }

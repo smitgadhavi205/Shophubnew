@@ -354,3 +354,267 @@ export const getSalesByDateRange = query({
     };
   },
 });
+
+// Parse CSV products
+export const parseCSVProducts = mutation({
+  args: {
+    csvContent: v.string(),
+  },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+
+    try {
+      const lines = args.csvContent.split('\n').filter(line => line.trim());
+      if (lines.length < 2) {
+        return { success: false, error: "CSV file must have header and at least one data row" };
+      }
+
+      const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''));
+      const products = [];
+      const errors = [];
+
+      // Check required headers
+      const requiredHeaders = ['name', 'price', 'category'];
+      const stockHeader = headers.find(h => h.toLowerCase() === 'stock' || h.toLowerCase() === 'inventory');
+      
+      if (!stockHeader) {
+        requiredHeaders.push('stock');
+      }
+
+      const missingHeaders = requiredHeaders.filter(h => 
+        !headers.some(header => header.toLowerCase() === h.toLowerCase())
+      );
+
+      if (missingHeaders.length > 0) {
+        return {
+          success: false,
+          error: `Missing required headers: ${missingHeaders.join(', ')}`
+        };
+      }
+
+      // Get all categories for validation
+      const categories = await ctx.db.query("categories")
+        .filter((q) => q.eq(q.field("isActive"), true))
+        .collect();
+      const categoryNames = categories.map(c => c.name.toLowerCase());
+
+      for (let i = 1; i < lines.length; i++) {
+        const values = lines[i].split(',').map(v => v.trim().replace(/"/g, ''));
+        if (values.length !== headers.length) {
+          errors.push(`Row ${i + 1}: Column count mismatch`);
+          continue;
+        }
+
+        const rowData: any = {};
+        headers.forEach((header, index) => {
+          rowData[header.toLowerCase()] = values[index];
+        });
+
+        // Validate required fields
+        if (!rowData.name) {
+          errors.push(`Row ${i + 1}: Product name is required`);
+          continue;
+        }
+
+        if (!rowData.price || isNaN(parseFloat(rowData.price))) {
+          errors.push(`Row ${i + 1}: Valid price is required`);
+          continue;
+        }
+
+        if (!rowData.category) {
+          errors.push(`Row ${i + 1}: Category is required`);
+          continue;
+        }
+
+        // Validate category exists
+        if (!categoryNames.includes(rowData.category.toLowerCase())) {
+          errors.push(`Row ${i + 1}: Category '${rowData.category}' does not exist`);
+          continue;
+        }
+
+        const inventory = rowData.stock || rowData.inventory;
+        if (!inventory || isNaN(parseInt(inventory))) {
+          errors.push(`Row ${i + 1}: Valid stock/inventory is required`);
+          continue;
+        }
+
+        // Build product object
+        const product = {
+          name: rowData.name,
+          description: rowData.description || '',
+          price: parseFloat(rowData.price),
+          originalPrice: rowData.originalprice ? parseFloat(rowData.originalprice) : undefined,
+          category: rowData.category,
+          brand: rowData.brand || 'Unknown',
+          inventory: parseInt(inventory),
+          isActive: rowData.isactive ? rowData.isactive.toLowerCase() === 'true' : true,
+          tags: rowData.tags ? rowData.tags.split(';').map((t: string) => t.trim()).filter(Boolean) : [],
+          specifications: {
+            weight: rowData.weight || '',
+            dimensions: rowData.dimensions || '',
+            color: rowData.color || '',
+            material: rowData.material || '',
+          },
+          images: [], // No images from CSV for now
+        };
+
+        products.push(product);
+      }
+
+      return {
+        success: true,
+        products,
+        errors,
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: `Failed to parse CSV: ${error}`,
+      };
+    }
+  },
+});
+
+// Parse JSON products
+export const parseJSONProducts = mutation({
+  args: {
+    jsonContent: v.string(),
+  },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+
+    try {
+      const data = JSON.parse(args.jsonContent);
+      if (!Array.isArray(data)) {
+        return { success: false, error: "JSON must contain an array of products" };
+      }
+
+      const products = [];
+      const errors = [];
+
+      // Get all categories for validation
+      const categories = await ctx.db.query("categories")
+        .filter((q) => q.eq(q.field("isActive"), true))
+        .collect();
+      const categoryNames = categories.map(c => c.name.toLowerCase());
+
+      for (let i = 0; i < data.length; i++) {
+        const item = data[i];
+        
+        // Validate required fields
+        if (!item.name) {
+          errors.push(`Item ${i + 1}: Product name is required`);
+          continue;
+        }
+
+        if (!item.price || isNaN(parseFloat(item.price))) {
+          errors.push(`Item ${i + 1}: Valid price is required`);
+          continue;
+        }
+
+        if (!item.category) {
+          errors.push(`Item ${i + 1}: Category is required`);
+          continue;
+        }
+
+        // Validate category exists
+        if (!categoryNames.includes(item.category.toLowerCase())) {
+          errors.push(`Item ${i + 1}: Category '${item.category}' does not exist`);
+          continue;
+        }
+
+        const inventory = item.stock || item.inventory;
+        if (!inventory || isNaN(parseInt(inventory))) {
+          errors.push(`Item ${i + 1}: Valid stock/inventory is required`);
+          continue;
+        }
+
+        // Build product object
+        const product = {
+          name: item.name,
+          description: item.description || '',
+          price: parseFloat(item.price),
+          originalPrice: item.originalPrice ? parseFloat(item.originalPrice) : undefined,
+          category: item.category,
+          brand: item.brand || 'Unknown',
+          inventory: parseInt(inventory),
+          isActive: item.isActive !== undefined ? Boolean(item.isActive) : true,
+          tags: Array.isArray(item.tags) ? item.tags : [],
+          specifications: {
+            weight: item.specifications?.weight || item.weight || '',
+            dimensions: item.specifications?.dimensions || item.dimensions || '',
+            color: item.specifications?.color || item.color || '',
+            material: item.specifications?.material || item.material || '',
+          },
+          images: [], // No images from JSON for now
+        };
+
+        products.push(product);
+      }
+
+      return {
+        success: true,
+        products,
+        errors,
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: `Failed to parse JSON: ${error}`,
+      };
+    }
+  },
+});
+
+// Bulk upload products
+export const bulkUploadProducts = mutation({
+  args: {
+    products: v.array(v.object({
+      name: v.string(),
+      description: v.string(),
+      price: v.number(),
+      originalPrice: v.optional(v.number()),
+      category: v.string(),
+      brand: v.string(),
+      inventory: v.number(),
+      isActive: v.boolean(),
+      tags: v.array(v.string()),
+      specifications: v.object({
+        weight: v.string(),
+        dimensions: v.string(),
+        color: v.string(),
+        material: v.string(),
+      }),
+      images: v.array(v.id("_storage")),
+    })),
+  },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+
+    let successCount = 0;
+    let failedCount = 0;
+    const errors = [];
+
+    for (let i = 0; i < args.products.length; i++) {
+      const product = args.products[i];
+      
+      try {
+        await ctx.db.insert("products", {
+          ...product,
+          rating: 0,
+          reviewCount: 0,
+        });
+        successCount++;
+      } catch (error) {
+        failedCount++;
+        errors.push(`Product '${product.name}': ${error}`);
+      }
+    }
+
+    return {
+      success: successCount,
+      failed: failedCount,
+      errors,
+    };
+  },
+});

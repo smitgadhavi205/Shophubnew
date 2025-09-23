@@ -1,10 +1,10 @@
-import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
+import { mutation, query } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 
 // Function to set a user as admin
 export const setUserAsAdmin = mutation({
-  args: { userId: v.string() },
+  args: { userId: v.id("users") },
   handler: async (ctx, args) => {
     const adminId = await getAuthUserId(ctx);
     if (!adminId) throw new Error("Must be logged in");
@@ -35,7 +35,7 @@ export const setUserAsAdmin = mutation({
   },
 });
 
-// Get user profile
+// Get user profile with admin status check
 export const getUserProfile = query({
   args: {},
   handler: async (ctx) => {
@@ -48,6 +48,22 @@ export const getUserProfile = query({
       .unique();
 
     return profile;
+  },
+});
+
+// Check if current user is admin
+export const isAdmin = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return false;
+
+    const profile = await ctx.db
+      .query("userProfiles")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .unique();
+
+    return profile?.role === "admin" || false;
   },
 });
 

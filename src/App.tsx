@@ -16,9 +16,10 @@ export default function App() {
   const [currentView, setCurrentView] = useState<'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin'>('catalog');
   const loggedInUser = useQuery(api.auth.loggedInUser);
   const userProfile = useQuery(api.userProfile.getUserProfile);
+  const isUserAdmin = useQuery(api.userProfile.isAdmin);
   const cartTotal = useQuery(api.cart.getCartTotal);
 
-  const isAdmin = userProfile?.role === 'admin';
+  const isAdmin = isUserAdmin === true;
 
   const pageTitles: Record<typeof currentView, string> = {
     catalog: "Products - ShopHub",

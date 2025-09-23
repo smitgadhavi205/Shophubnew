@@ -12,8 +12,10 @@
   },
   "dependencies": {
     "@convex-dev/auth": "^0.0.80",
+    "@types/papaparse": "^5.3.16",
     "clsx": "^2.1.1",
     "convex": "^1.24.2",
+    "papaparse": "^5.5.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-helmet": "^6.1.0",

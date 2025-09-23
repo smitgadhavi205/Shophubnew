@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { toast } from "sonner";
 import { CategoryManagement } from "./CategoryManagement";
+import { BulkProductUpload } from "./BulkProductUpload";
 
 type AdminView = 'overview' | 'products' | 'categories' | 'orders' | 'customers' | 'support';
 
@@ -11,6 +12,7 @@ export function AdminDashboard() {
   const [selectedProduct, setSelectedProduct] = useState<string | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<string | null>(null);
   const [showAddProduct, setShowAddProduct] = useState(false);
+  const [showBulkUpload, setShowBulkUpload] = useState(false);
 
   // Data queries
   const analytics = useQuery(api.admin.getAnalytics);
@@ -62,6 +64,8 @@ export function AdminDashboard() {
             setSelectedProduct={setSelectedProduct}
             showAddProduct={showAddProduct}
             setShowAddProduct={setShowAddProduct}
+            showBulkUpload={showBulkUpload}
+            setShowBulkUpload={setShowBulkUpload}
           />
         )}
         {activeView === 'categories' && <CategoryManagement />}
@@ -208,7 +212,9 @@ function ProductsView({
   selectedProduct, 
   setSelectedProduct, 
   showAddProduct, 
-  setShowAddProduct 
+  setShowAddProduct,
+  showBulkUpload,
+  setShowBulkUpload
 }: any) {
   if (showAddProduct || selectedProduct) {
     return (
@@ -222,17 +228,34 @@ function ProductsView({
     );
   }
 
+  if (showBulkUpload) {
+    return (
+      <BulkProductUpload 
+        onBack={() => setShowBulkUpload(false)}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h2 className="text-3xl font-bold text-gray-900">Products Management</h2>
-        <button
-          onClick={() => setShowAddProduct(true)}
-          className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 flex items-center gap-2"
-        >
-          <span>+</span>
-          Add Product
-        </button>
+        <div className="flex gap-3">
+          <button
+            onClick={() => setShowBulkUpload(true)}
+            className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 flex items-center gap-2"
+          >
+            <span>📁</span>
+            Bulk Upload
+          </button>
+          <button
+            onClick={() => setShowAddProduct(true)}
+            className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 flex items-center gap-2"
+          >
+            <span>+</span>
+            Add Product
+          </button>
+        </div>
       </div>
 
       <div className="bg-white rounded-lg shadow overflow-hidden">
@@ -348,7 +371,7 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
   const [uploading, setUploading] = useState(false);
 
   // Initialize form with product data if editing
-  useState(() => {
+  useEffect(() => {
     if (product) {
       setForm({
         name: product.name || '',
@@ -358,7 +381,7 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
         category: product.category || '',
         brand: product.brand || '',
         inventory: product.inventory?.toString() || '',
-        isActive: product.isActive ?? true,
+        isActive: product.isActive !== undefined ? product.isActive : true,
         tags: product.tags?.join(', ') || '',
         specifications: {
           weight: product.specifications?.weight || '',
@@ -368,7 +391,7 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
         }
       });
     }
-  });
+  }, [product]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -434,7 +457,27 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
         <h2 className="text-3xl font-bold text-gray-900">
           {productId ? 'Edit Product' : 'Add New Product'}
         </h2>
+        {productId && !product && (
+          <div className="text-blue-600">
+            <span>Loading product data...</span>
+          </div>
+        )}
+        {productId && product && (
+          <div className="text-green-600 text-sm">
+            ✓ Editing: {product.name}
+          </div>
+        )}
       </div>
+
+      {productId && product && (
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+          <div className="flex items-center gap-2">
+            <span className="text-blue-600">📝</span>
+            <span className="text-blue-800 font-medium">Editing Mode:</span>
+            <span className="text-blue-700">All fields are pre-filled with current values. Modify only what you need to change.</span>
+          </div>
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="bg-white rounded-lg shadow p-6 space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -654,10 +697,12 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
           </button>
           <button
             type="submit"
-            disabled={uploading || activeCategories.length === 0}
+            disabled={uploading || activeCategories.length === 0 || (productId ? !product : false)}
             className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400"
           >
-            {uploading ? 'Saving...' : (productId ? 'Update Product' : 'Create Product')}
+            {uploading ? 'Saving...' : 
+             (productId && !product) ? 'Loading...' :
+             (productId ? 'Update Product' : 'Create Product')}
           </button>
         </div>
       </form>

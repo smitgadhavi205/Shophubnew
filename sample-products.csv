@@ -1,0 +1,9 @@
+name,description,price,category,brand,stock,originalPrice,isActive,tags,weight,color,material,image
+iPhone 15 Pro,Latest iPhone with titanium design,999.99,Electronics,Apple,50,1099.99,true,smartphone;premium,195g,Natural Titanium,Titanium,https://rukminim2.flixcart.com/image/480/640/xif0q/mobile/g/v/p/-original-imah4jyfveygyubc.jpeg?q=90
+Samsung Galaxy S24,Flagship Android smartphone,849.99,Electronics,Samsung,75,899.99,true,smartphone;android,167g,Phantom Black,Aluminum
+MacBook Air M3,Lightweight laptop with M3 chip,1199.99,Electronics,Apple,30,1299.99,true,laptop;ultrabook,1.24kg,Midnight,Aluminum
+Dell Monitor 27,27-inch 4K UHD monitor,299.99,Electronics,Dell,20,349.99,true,monitor;4k,4.2kg,Black,Plastic
+Nike Air Max 270,Comfortable running shoes,129.99,Footwear,Nike,100,149.99,true,shoes;running,312g,White,Synthetic
+Adidas Ultraboost 22,Premium running shoes,179.99,Footwear,Adidas,80,199.99,true,shoes;running;premium,320g,Black,Knit
+Levi's 501 Jeans,Classic straight leg jeans,79.99,Clothing,Levi's,150,89.99,true,jeans;classic,450g,Blue,Denim
+Nike Dri-FIT Shirt,Moisture-wicking sports shirt,24.99,Clothing,Nike,200,29.99,true,shirt;sports,120g,Black,Polyester
