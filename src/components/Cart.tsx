@@ -2,6 +2,7 @@ import { useQuery, useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { useState } from "react";
 import { toast } from "sonner";
+import { RazorpayPayment } from "./RazorpayPayment";
 
 export function Cart() {
   const cartItems = useQuery(api.cart.getCartItems) || [];
@@ -14,7 +15,8 @@ export function Cart() {
   
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [selectedAddress, setSelectedAddress] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState("card");
+  const [paymentMethod, setPaymentMethod] = useState("razorpay");
+  const [orderCreated, setOrderCreated] = useState<{orderId: string, orderNumber: string} | null>(null);
 
   const handleQuantityChange = async (itemId: string, newQuantity: number, maxInventory: number) => {
     if (newQuantity > maxInventory) {
@@ -54,14 +56,14 @@ export function Cart() {
 
     setIsCheckingOut(true);
     try {
-      const address = userProfile?.addresses.find(addr => addr.id === selectedAddress);
+      const address = userProfile?.addresses.find((addr: any) => addr.id === selectedAddress);
       if (!address) {
         toast.error("Selected address not found");
         setIsCheckingOut(false);
         return;
       }
 
-      const orderItems = cartItems.map(item => ({
+      const orderItems = cartItems.map((item: any) => ({
         productId: item.productId,
         quantity: item.quantity,
       }));
@@ -83,11 +85,22 @@ export function Cart() {
       });
 
       if (result && result.orderNumber) {
-        toast.success(`Order created successfully! Order #${result.orderNumber}`);
-        // Clear cart and stay on the same page instead of redirecting
-        setTimeout(() => {
-          window.location.reload();
-        }, 1500);
+        if (paymentMethod === "razorpay") {
+          // Set order for Razorpay payment
+          setOrderCreated({ orderId: result.orderId, orderNumber: result.orderNumber });
+          toast.success(`Order created! Please complete payment.`);
+        } else if (paymentMethod === "cod") {
+          // Cash on delivery - order is complete
+          toast.success(`Order placed successfully! Order #${result.orderNumber}`);
+          setTimeout(() => {
+            window.location.reload();
+          }, 1500);
+        } else {
+          toast.success(`Order created successfully! Order #${result.orderNumber}`);
+          setTimeout(() => {
+            window.location.reload();
+          }, 1500);
+        }
       } else {
         toast.error("Order was not created properly");
       }
@@ -97,6 +110,18 @@ export function Cart() {
     } finally {
       setIsCheckingOut(false);
     }
+  };
+
+  const handlePaymentSuccess = (paymentData: any) => {
+    toast.success("Payment completed successfully!");
+    setTimeout(() => {
+      window.location.reload();
+    }, 1500);
+  };
+
+  const handlePaymentError = (error: any) => {
+    console.error("Payment error:", error);
+    toast.error("Payment failed. Please try again.");
   };
 
   if (cartItems.length === 0) {
@@ -120,7 +145,7 @@ export function Cart() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2">
           <div className="bg-white rounded-lg shadow-md">
-            {cartItems.map((item) => (
+            {cartItems.map((item: any) => (
               <div key={item._id} className="p-6 border-b border-gray-200 last:border-b-0">
                 <div className="flex items-center gap-4">
                   <div className="w-20 h-20 bg-gray-200 rounded-lg overflow-hidden">
@@ -215,7 +240,7 @@ export function Cart() {
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
               >
                 <option value="">Select an address</option>
-                {userProfile?.addresses.map((address) => (
+                {userProfile?.addresses.map((address: any) => (
                   <option key={address.id} value={address.id}>
                     {address.fullName} - {address.addressLine1}, {address.city}
                   </option>
@@ -232,19 +257,36 @@ export function Cart() {
                 onChange={(e) => setPaymentMethod(e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
               >
-                <option value="card">Credit/Debit Card</option>
-                <option value="paypal">PayPal</option>
+                <option value="razorpay">Razorpay (Credit/Debit Card, UPI, Net Banking)</option>
                 <option value="cod">Cash on Delivery</option>
               </select>
             </div>
             
-            <button
-              onClick={handleCheckout}
-              disabled={isCheckingOut || !selectedAddress}
-              className="w-full bg-blue-600 text-white py-3 px-4 rounded-lg hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors font-semibold"
-            >
-              {isCheckingOut ? "Processing..." : "Proceed to Checkout"}
-            </button>
+            {!orderCreated ? (
+              <button
+                onClick={handleCheckout}
+                disabled={isCheckingOut || !selectedAddress}
+                className="w-full bg-blue-600 text-white py-3 px-4 rounded-lg hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors font-semibold"
+              >
+                {isCheckingOut ? "Creating Order..." : "Create Order"}
+              </button>
+            ) : paymentMethod === "razorpay" ? (
+              <RazorpayPayment
+                orderId={orderCreated.orderId}
+                amount={cartTotal?.total || 0}
+                userInfo={{
+                  name: userProfile?.addresses.find((addr: any) => addr.id === selectedAddress)?.fullName || "Customer",
+                  email: userProfile?.email || "customer@example.com",
+                  phone: userProfile?.addresses.find((addr: any) => addr.id === selectedAddress)?.phone || "9999999999"
+                }}
+                onSuccess={handlePaymentSuccess}
+                onError={handlePaymentError}
+              />
+            ) : (
+              <div className="text-center text-green-600 font-semibold">
+                ✓ Order placed successfully!
+              </div>
+            )}
           </div>
         </div>
       </div>

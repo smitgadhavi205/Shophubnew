@@ -115,6 +115,8 @@ const applicationTables = {
     trackingNumber: v.optional(v.string()),
     estimatedDelivery: v.optional(v.number()),
     stripePaymentIntentId: v.optional(v.string()),
+    razorpayOrderId: v.optional(v.string()),
+    razorpayPaymentId: v.optional(v.string()),
   })
     .index("by_user", ["userId"])
     .index("by_order_number", ["orderNumber"])
