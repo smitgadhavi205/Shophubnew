@@ -47,6 +47,12 @@ export const addToCart = mutation({
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Must be logged in");
 
+    // Check product availability and stock
+    const product = await ctx.db.get(args.productId);
+    if (!product) throw new Error("Product not found");
+    if (!product.isActive) throw new Error("Product is not available");
+    if (product.inventory <= 0) throw new Error("Product is out of stock");
+
     // Check if item already exists in cart
     const existingItem = await ctx.db
       .query("cartItems")
@@ -54,12 +60,19 @@ export const addToCart = mutation({
       .unique();
 
     if (existingItem) {
+      const newQuantity = existingItem.quantity + args.quantity;
+      if (newQuantity > product.inventory) {
+        throw new Error(`Only ${product.inventory} items available in stock`);
+      }
       // Update quantity
       await ctx.db.patch(existingItem._id, {
-        quantity: existingItem.quantity + args.quantity,
+        quantity: newQuantity,
       });
       return existingItem._id;
     } else {
+      if (args.quantity > product.inventory) {
+        throw new Error(`Only ${product.inventory} items available in stock`);
+      }
       // Add new item
       return await ctx.db.insert("cartItems", {
         userId,
@@ -88,6 +101,12 @@ export const updateCartItemQuantity = mutation({
     if (args.quantity <= 0) {
       await ctx.db.delete(args.itemId);
     } else {
+      // Check stock availability
+      const product = await ctx.db.get(item.productId);
+      if (!product) throw new Error("Product not found");
+      if (args.quantity > product.inventory) {
+        throw new Error(`Only ${product.inventory} items available in stock`);
+      }
       await ctx.db.patch(args.itemId, { quantity: args.quantity });
     }
   },

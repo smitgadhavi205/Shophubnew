@@ -178,6 +178,7 @@ export const addProduct = mutation({
       isActive: true,
       rating: 0,
       reviewCount: 0,
+      purchaseCount: 0,
     });
   },
 });

@@ -16,11 +16,19 @@ export function Cart() {
   const [selectedAddress, setSelectedAddress] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("card");
 
-  const handleQuantityChange = async (itemId: string, newQuantity: number) => {
+  const handleQuantityChange = async (itemId: string, newQuantity: number, maxInventory: number) => {
+    if (newQuantity > maxInventory) {
+      toast.error(`Only ${maxInventory} items available in stock`);
+      return;
+    }
+    if (newQuantity < 1) {
+      toast.error("Quantity cannot be less than 1");
+      return;
+    }
     try {
       await updateQuantity({ itemId: itemId as any, quantity: newQuantity });
-    } catch (error) {
-      toast.error("Failed to update quantity");
+    } catch (error: any) {
+      toast.error(error.message || "Failed to update quantity");
     }
   };
 
@@ -110,7 +118,6 @@ export function Cart() {
       <h1 className="text-3xl font-bold text-gray-900 mb-8">Shopping Cart</h1>
       
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Cart Items */}
         <div className="lg:col-span-2">
           <div className="bg-white rounded-lg shadow-md">
             {cartItems.map((item) => (
@@ -134,26 +141,35 @@ export function Cart() {
                     <h3 className="font-semibold text-gray-900">{item.product?.name}</h3>
                     <p className="text-sm text-gray-600">{item.product?.brand}</p>
                     <p className="text-lg font-bold text-gray-900 mt-1">${item.product?.price}</p>
+                    {item.product && item.product.inventory === 0 && (
+                      <p className="text-sm text-red-600 font-medium mt-1">Out of Stock</p>
+                    )}
+                    {item.product && item.product.inventory > 0 && item.product.inventory < 10 && (
+                      <p className="text-sm text-orange-600 font-medium mt-1">Only {item.product.inventory} left</p>
+                    )}
                   </div>
                   
                   <div className="flex items-center gap-3">
                     <div className="flex items-center border border-gray-300 rounded-lg">
                       <button
-                        onClick={() => handleQuantityChange(item._id, item.quantity - 1)}
-                        className="px-3 py-1 hover:bg-gray-100"
-                        disabled={item.quantity <= 1}
+                        onClick={() => handleQuantityChange(item._id, item.quantity - 1, item.product?.inventory || 0)}
+                        className="px-3 py-1 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                        disabled={item.quantity <= 1 || (item.product?.inventory || 0) === 0}
                       >
                         -
                       </button>
-                      <span className="px-3 py-1 border-x border-gray-300">{item.quantity}</span>
+                      <span className="px-3 py-1 border-x border-gray-300 min-w-[3rem] text-center">{item.quantity}</span>
                       <button
-                        onClick={() => handleQuantityChange(item._id, item.quantity + 1)}
-                        className="px-3 py-1 hover:bg-gray-100"
-                        disabled={item.quantity >= (item.product?.inventory || 0)}
+                        onClick={() => handleQuantityChange(item._id, item.quantity + 1, item.product?.inventory || 0)}
+                        className="px-3 py-1 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                        disabled={item.quantity >= (item.product?.inventory || 0) || (item.product?.inventory || 0) === 0}
                       >
                         +
                       </button>
                     </div>
+                    {(item.product?.inventory || 0) === 0 && (
+                      <span className="text-xs text-red-600 font-medium bg-red-50 px-2 py-1 rounded">Out of Stock</span>
+                    )}
                     
                     <button
                       onClick={() => handleRemoveItem(item._id)}
@@ -170,7 +186,6 @@ export function Cart() {
           </div>
         </div>
         
-        {/* Checkout Summary */}
         <div className="lg:col-span-1">
           <div className="bg-white rounded-lg shadow-md p-6 sticky top-24">
             <h2 className="text-xl font-semibold text-gray-900 mb-4">Order Summary</h2>
@@ -190,7 +205,6 @@ export function Cart() {
               </div>
             </div>
             
-            {/* Shipping Address */}
             <div className="mb-4">
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Shipping Address
@@ -209,7 +223,6 @@ export function Cart() {
               </select>
             </div>
             
-            {/* Payment Method */}
             <div className="mb-6">
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Payment Method

@@ -94,6 +94,42 @@ export const getUserOrders = query({
   },
 });
 
+// Get user's delivered orders for review
+export const getDeliveredOrdersForReview = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return [];
+
+    const orders = await ctx.db
+      .query("orders")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .filter((q) => q.eq(q.field("orderStatus"), "delivered"))
+      .order("desc")
+      .collect();
+
+    // Get existing reviews to filter out already reviewed items
+    const allReviews = await ctx.db
+      .query("reviews")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+
+    const reviewedItems = new Set(
+      allReviews.map(review => `${review.orderId}-${review.productId}`)
+    );
+
+    // Filter out items that have already been reviewed
+    const ordersWithReviewableItems = orders.map(order => ({
+      ...order,
+      reviewableItems: order.items.filter(item => 
+        !reviewedItems.has(`${order._id}-${item.productId}`)
+      ),
+    })).filter(order => order.reviewableItems.length > 0);
+
+    return ordersWithReviewableItems;
+  },
+});
+
 // Get order by ID
 export const getOrder = query({
   args: { orderId: v.id("orders") },
@@ -162,10 +198,25 @@ export const updateOrderStatus = mutation({
     trackingNumber: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    const order = await ctx.db.get(args.orderId);
+    if (!order) throw new Error("Order not found");
+    
     const updates: any = { orderStatus: args.status };
     
     if (args.trackingNumber) {
       updates.trackingNumber = args.trackingNumber;
+    }
+
+    // If order is being marked as delivered, update purchase counts
+    if (args.status === "delivered" && order.orderStatus !== "delivered") {
+      for (const item of order.items) {
+        const product = await ctx.db.get(item.productId);
+        if (product) {
+          await ctx.db.patch(item.productId, {
+            purchaseCount: (product.purchaseCount || 0) + item.quantity,
+          });
+        }
+      }
     }
 
     await ctx.db.patch(args.orderId, updates);

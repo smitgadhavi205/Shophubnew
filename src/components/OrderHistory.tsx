@@ -1,8 +1,16 @@
+import { useState } from "react";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
+import { ReviewModal } from "./ReviewModal";
 
 export function OrderHistory() {
   const orders = useQuery(api.orders.getUserOrders) || [];
+  const [reviewModal, setReviewModal] = useState<{
+    isOpen: boolean;
+    productId: string;
+    productName: string;
+    orderId: string;
+  }>({ isOpen: false, productId: "", productName: "", orderId: "" });
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -24,6 +32,14 @@ export function OrderHistory() {
       case 'refunded': return 'bg-gray-100 text-gray-800';
       default: return 'bg-gray-100 text-gray-800';
     }
+  };
+
+  const openReviewModal = (productId: string, productName: string, orderId: string) => {
+    setReviewModal({ isOpen: true, productId, productName, orderId });
+  };
+
+  const closeReviewModal = () => {
+    setReviewModal({ isOpen: false, productId: "", productName: "", orderId: "" });
   };
 
   if (orders.length === 0) {
@@ -78,7 +94,17 @@ export function OrderHistory() {
                       <p className="font-medium text-gray-900">{item.productName}</p>
                       <p className="text-sm text-gray-600">Quantity: {item.quantity}</p>
                     </div>
-                    <p className="font-medium text-gray-900">${(item.price * item.quantity).toFixed(2)}</p>
+                    <div className="flex items-center gap-3">
+                      <p className="font-medium text-gray-900">${(item.price * item.quantity).toFixed(2)}</p>
+                      {order.orderStatus === 'delivered' && (
+                        <button
+                          onClick={() => openReviewModal(item.productId, item.productName, order._id)}
+                          className="px-3 py-1 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                        >
+                          Write Review
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -110,6 +136,15 @@ export function OrderHistory() {
           </div>
         ))}
       </div>
+      
+      {/* Review Modal */}
+      <ReviewModal
+        isOpen={reviewModal.isOpen}
+        onClose={closeReviewModal}
+        productId={reviewModal.productId}
+        productName={reviewModal.productName}
+        orderId={reviewModal.orderId}
+      />
     </div>
   );
 }

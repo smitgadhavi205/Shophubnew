@@ -218,6 +218,7 @@ export const createProduct = mutation({
       ...args,
       rating: 0,
       reviewCount: 0,
+      purchaseCount: 0,
     });
 
     return productId;
@@ -603,6 +604,7 @@ export const bulkUploadProducts = mutation({
           ...product,
           rating: 0,
           reviewCount: 0,
+          purchaseCount: 0,
         });
         successCount++;
       } catch (error) {

@@ -21,11 +21,17 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
 
   const handleAddToCart = async () => {
+    if (!product) return;
+    
+    if (quantity > product.inventory) {
+      toast.error(`Only ${product.inventory} items available in stock`);
+      return;
+    }
     try {
       await addToCart({ productId: productId as any, quantity });
       toast.success("Added to cart!");
-    } catch (error) {
-      toast.error("Failed to add to cart");
+    } catch (error: any) {
+      toast.error(error.message || "Failed to add to cart");
     }
   };
 
@@ -57,7 +63,6 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
-      {/* Back Button */}
       <button
         onClick={onBack}
         className="flex items-center gap-2 text-blue-600 hover:text-blue-800 mb-6"
@@ -69,7 +74,6 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
       </button>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
-        {/* Product Images */}
         <div className="space-y-4">
           <div className="aspect-square bg-gray-200 rounded-lg overflow-hidden">
             {product.imageUrls && product.imageUrls.length > 0 ? (
@@ -87,7 +91,6 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
             )}
           </div>
           
-          {/* Thumbnail Images */}
           {product.imageUrls && product.imageUrls.length > 1 && (
             <div className="flex gap-2 overflow-x-auto">
               {product.imageUrls.map((url, index) => (
@@ -105,14 +108,12 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
           )}
         </div>
 
-        {/* Product Info */}
         <div className="space-y-6">
           <div>
             <h1 className="text-3xl font-bold text-gray-900 mb-2">{product.name}</h1>
             <p className="text-lg text-gray-600">{product.brand}</p>
           </div>
 
-          {/* Rating */}
           <div className="flex items-center gap-4">
             <div className="flex items-center">
               {[...Array(5)].map((_, i) => (
@@ -131,7 +132,6 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
             </div>
           </div>
 
-          {/* Price */}
           <div className="flex items-center gap-4">
             <span className="text-3xl font-bold text-gray-900">${product.price}</span>
             {product.originalPrice && product.originalPrice > product.price && (
@@ -144,31 +144,35 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
             )}
           </div>
 
-          {/* Stock Status */}
-          <div className="flex items-center gap-2">
-            {product.inventory > 0 ? (
-              <>
-                <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-                <span className="text-green-700 font-medium">In Stock</span>
-                {product.inventory < 10 && (
-                  <span className="text-orange-600 text-sm">Only {product.inventory} left!</span>
-                )}
-              </>
-            ) : (
-              <>
-                <div className="w-3 h-3 bg-red-500 rounded-full"></div>
-                <span className="text-red-700 font-medium">Out of Stock</span>
-              </>
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2">
+              {product.inventory > 0 ? (
+                <>
+                  <div className="w-3 h-3 bg-green-500 rounded-full"></div>
+                  <span className="text-green-700 font-medium">In Stock</span>
+                  {product.inventory < 10 && (
+                    <span className="text-orange-600 text-sm">Only {product.inventory} left!</span>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="w-3 h-3 bg-red-500 rounded-full"></div>
+                  <span className="text-red-700 font-medium">Out of Stock</span>
+                </>
+              )}
+            </div>
+            {(product.purchaseCount && product.purchaseCount > 0) && (
+              <div className="text-sm text-gray-600">
+                <span className="font-medium text-green-600">{product.purchaseCount} purchased</span>
+              </div>
             )}
           </div>
 
-          {/* Description */}
           <div>
             <h3 className="text-lg font-semibold text-gray-900 mb-2">Description</h3>
             <p className="text-gray-700 leading-relaxed">{product.description}</p>
           </div>
 
-          {/* Specifications */}
           {product.specifications && (
             <div>
               <h3 className="text-lg font-semibold text-gray-900 mb-3">Specifications</h3>
@@ -185,7 +189,6 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
             </div>
           )}
 
-          {/* Add to Cart Section */}
           <div className="space-y-4 pt-6 border-t border-gray-200">
             <div className="flex items-center gap-4">
               <label className="text-sm font-medium text-gray-700">Quantity:</label>
@@ -234,7 +237,6 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
         </div>
       </div>
 
-      {/* Reviews Section */}
       <div className="mt-16">
         <h2 className="text-2xl font-bold text-gray-900 mb-8">Customer Reviews</h2>
         

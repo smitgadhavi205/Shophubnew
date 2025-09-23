@@ -14,7 +14,6 @@ export function AdminDashboard() {
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [showBulkUpload, setShowBulkUpload] = useState(false);
 
-  // Data queries
   const analytics = useQuery(api.admin.getAnalytics);
   const products = useQuery(api.admin.getAllProducts);
   const orders = useQuery(api.admin.getAllOrders);
@@ -32,7 +31,6 @@ export function AdminDashboard() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Sidebar */}
       <div className="fixed inset-y-0 left-0 w-64 bg-white shadow-lg">
         <div className="flex items-center justify-center h-16 border-b border-gray-200">
           <h1 className="text-xl font-bold text-gray-900">Admin Dashboard</h1>
@@ -54,7 +52,6 @@ export function AdminDashboard() {
         </nav>
       </div>
 
-      {/* Main Content */}
       <div className="ml-64 p-8">
         {activeView === 'overview' && <OverviewView analytics={analytics} />}
         {activeView === 'products' && (
@@ -83,7 +80,6 @@ export function AdminDashboard() {
   );
 }
 
-// Overview Component
 function OverviewView({ analytics }: { analytics: any }) {
   const recentOrders = useQuery(api.admin.getRecentOrders, { limit: 5 });
 
@@ -91,7 +87,6 @@ function OverviewView({ analytics }: { analytics: any }) {
     <div className="space-y-8">
       <h2 className="text-3xl font-bold text-gray-900">Dashboard Overview</h2>
       
-      {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <div className="bg-white rounded-lg shadow p-6">
           <div className="flex items-center">
@@ -150,7 +145,6 @@ function OverviewView({ analytics }: { analytics: any }) {
         </div>
       </div>
 
-      {/* Recent Orders */}
       <div className="bg-white rounded-lg shadow">
         <div className="px-6 py-4 border-b border-gray-200">
           <h3 className="text-lg font-semibold text-gray-900">Recent Orders</h3>

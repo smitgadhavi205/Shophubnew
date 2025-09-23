@@ -69,8 +69,9 @@ export const seedProducts = mutation({
         inventory: 50,
         isActive: true,
         tags: ["smartphone", "apple", "premium"],
-        rating: 4.8,
-        reviewCount: 245,
+        rating: 0,
+        reviewCount: 0,
+        purchaseCount: 0,
       },
       {
         name: "Samsung Galaxy S24 Ultra",
@@ -89,8 +90,9 @@ export const seedProducts = mutation({
         inventory: 35,
         isActive: true,
         tags: ["smartphone", "samsung", "android"],
-        rating: 4.7,
-        reviewCount: 189,
+        rating: 0,
+        reviewCount: 0,
+        purchaseCount: 0,
       },
       {
         name: "MacBook Air M3",
@@ -109,8 +111,9 @@ export const seedProducts = mutation({
         inventory: 25,
         isActive: true,
         tags: ["laptop", "apple", "ultrabook"],
-        rating: 4.9,
-        reviewCount: 156,
+        rating: 0,
+        reviewCount: 0,
+        purchaseCount: 0,
       },
       {
         name: "Air Max Revolution",
@@ -129,8 +132,9 @@ export const seedProducts = mutation({
         inventory: 45,
         isActive: true,
         tags: ["running", "athletic", "comfort", "breathable", "cushioned"],
-        rating: 4.6,
-        reviewCount: 342,
+        rating: 0,
+        reviewCount: 0,
+        purchaseCount: 0,
       },
       {
         name: "Levi's 501 Original Jeans",
@@ -149,8 +153,9 @@ export const seedProducts = mutation({
         inventory: 75,
         isActive: true,
         tags: ["jeans", "denim", "classic"],
-        rating: 4.6,
-        reviewCount: 234,
+        rating: 0,
+        reviewCount: 0,
+        purchaseCount: 0,
       },
       {
         name: "KitchenAid Stand Mixer",
@@ -169,8 +174,9 @@ export const seedProducts = mutation({
         inventory: 20,
         isActive: true,
         tags: ["kitchen", "mixer", "baking"],
-        rating: 4.8,
-        reviewCount: 167,
+        rating: 0,
+        reviewCount: 0,
+        purchaseCount: 0,
       },
       {
         name: "The Great Gatsby",
@@ -189,8 +195,9 @@ export const seedProducts = mutation({
         inventory: 200,
         isActive: true,
         tags: ["book", "classic", "literature"],
-        rating: 4.4,
-        reviewCount: 1205,
+        rating: 0,
+        reviewCount: 0,
+        purchaseCount: 0,
       },
       {
         name: "Sony WH-1000XM5 Headphones",
@@ -209,8 +216,9 @@ export const seedProducts = mutation({
         inventory: 45,
         isActive: true,
         tags: ["headphones", "wireless", "noise-canceling"],
-        rating: 4.7,
-        reviewCount: 312,
+        rating: 0,
+        reviewCount: 0,
+        purchaseCount: 0,
       },
       {
         name: "Adidas Ultraboost 22",
@@ -229,8 +237,9 @@ export const seedProducts = mutation({
         inventory: 38,
         isActive: true,
         tags: ["running", "boost", "performance", "lightweight"],
-        rating: 4.7,
-        reviewCount: 256,
+        rating: 0,
+        reviewCount: 0,
+        purchaseCount: 0,
       },
       {
         name: "Converse Chuck Taylor All Star",
@@ -249,8 +258,9 @@ export const seedProducts = mutation({
         inventory: 120,
         isActive: true,
         tags: ["casual", "classic", "canvas", "lifestyle"],
-        rating: 4.3,
-        reviewCount: 189,
+        rating: 0,
+        reviewCount: 0,
+        purchaseCount: 0,
       },
     ];
 
@@ -327,5 +337,25 @@ export const setAdminByEmail = mutation({
     }
     
     return "User " + args.email + " has been granted admin access";
+  },
+});
+
+// Reset all products to fresh state (0 ratings, 0 purchase counts)
+export const resetProductStats = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const products = await ctx.db.query("products").collect();
+    
+    let updateCount = 0;
+    for (const product of products) {
+      await ctx.db.patch(product._id, {
+        rating: 0,
+        reviewCount: 0,
+        purchaseCount: 0,
+      });
+      updateCount++;
+    }
+    
+    return `Reset ${updateCount} products to fresh state (0 ratings, 0 purchase counts)`;
   },
 });

@@ -40,6 +40,7 @@ const applicationTables = {
     tags: v.array(v.string()),
     rating: v.number(),
     reviewCount: v.number(),
+    purchaseCount: v.optional(v.number()),
   })
     .index("by_category", ["category"])
     .index("by_brand", ["brand"])

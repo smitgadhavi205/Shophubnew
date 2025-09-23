@@ -40,8 +40,8 @@ export function ProductCatalog() {
     try {
       await addToCart({ productId: productId as any, quantity: 1 });
       toast.success("Added to cart!");
-    } catch (error) {
-      toast.error("Failed to add to cart");
+    } catch (error: any) {
+      toast.error(error.message || "Failed to add to cart");
     }
   };
 
@@ -69,7 +69,6 @@ export function ProductCatalog() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
-      {/* Search and Filters */}
       <div className="mb-8">
         <div className="flex flex-col md:flex-row gap-4 mb-6">
           <div className="flex-1">
@@ -136,13 +135,14 @@ export function ProductCatalog() {
         </div>
       </div>
 
-      {/* Products Grid */}
       {products ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {products.map((product) => (
             <div key={product._id} className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow">
               <div 
-                className="aspect-square bg-gray-200 relative cursor-pointer"
+                className={`aspect-square bg-gray-200 relative cursor-pointer ${
+                  product.inventory === 0 ? 'opacity-75' : ''
+                }`}
                 onClick={() => setSelectedProductId(product._id)}
               >
                 {product.imageUrls && product.imageUrls[0] ? (
@@ -154,6 +154,11 @@ export function ProductCatalog() {
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-gray-400">
                     No Image
+                  </div>
+                )}
+                {product.inventory === 0 && (
+                  <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center">
+                    <span className="text-white font-bold text-lg">OUT OF STOCK</span>
                   </div>
                 )}
                 <button
@@ -191,6 +196,14 @@ export function ProductCatalog() {
                   </div>
                 </div>
 
+                {(product.purchaseCount && product.purchaseCount > 0) && (
+                  <div className="mb-2">
+                    <span className="text-sm text-green-600 font-medium">
+                      {product.purchaseCount} purchased
+                    </span>
+                  </div>
+                )}
+
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
                     <span className="text-lg font-bold text-gray-900">${product.price}</span>
@@ -198,8 +211,11 @@ export function ProductCatalog() {
                       <span className="text-sm text-gray-500 line-through">${product.originalPrice}</span>
                     )}
                   </div>
-                  {product.inventory < 10 && (
-                    <span className="text-xs text-red-600 font-medium">Only {product.inventory} left</span>
+                  {product.inventory === 0 && (
+                    <span className="text-sm text-red-600 font-bold bg-red-50 px-2 py-1 rounded">OUT OF STOCK</span>
+                  )}
+                  {product.inventory > 0 && product.inventory < 10 && (
+                    <span className="text-xs text-orange-600 font-medium bg-orange-50 px-2 py-1 rounded">Only {product.inventory} left</span>
                   )}
                 </div>
 
