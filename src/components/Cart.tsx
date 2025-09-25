@@ -3,6 +3,7 @@ import { api } from "../../convex/_generated/api";
 import { useState } from "react";
 import { toast } from "sonner";
 import { RazorpayPayment } from "./RazorpayPayment";
+import { formatPrice } from "../lib/utils";
 
 export function Cart() {
   const cartItems = useQuery(api.cart.getCartItems) || [];
@@ -165,7 +166,7 @@ export function Cart() {
                   <div className="flex-1">
                     <h3 className="font-semibold text-gray-900">{item.product?.name}</h3>
                     <p className="text-sm text-gray-600">{item.product?.brand}</p>
-                    <p className="text-lg font-bold text-gray-900 mt-1">${item.product?.price}</p>
+                    <p className="text-lg font-bold text-gray-900 mt-1">{formatPrice(item.product?.price || 0)}</p>
                     {item.product && item.product.inventory === 0 && (
                       <p className="text-sm text-red-600 font-medium mt-1">Out of Stock</p>
                     )}
@@ -218,7 +219,7 @@ export function Cart() {
             <div className="space-y-2 mb-4">
               <div className="flex justify-between">
                 <span>Subtotal ({cartTotal?.itemCount} items)</span>
-                <span>${cartTotal?.total?.toFixed(2)}</span>
+                <span>{formatPrice(cartTotal?.total || 0)}</span>
               </div>
               <div className="flex justify-between">
                 <span>Shipping</span>
@@ -226,7 +227,7 @@ export function Cart() {
               </div>
               <div className="border-t pt-2 flex justify-between font-semibold text-lg">
                 <span>Total</span>
-                <span>${cartTotal?.total?.toFixed(2)}</span>
+                <span>{formatPrice(cartTotal?.total || 0)}</span>
               </div>
             </div>
             

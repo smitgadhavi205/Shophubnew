@@ -4,6 +4,7 @@ import { api } from "../../convex/_generated/api";
 import { toast } from "sonner";
 import { CategoryManagement } from "./CategoryManagement";
 import { BulkProductUpload } from "./BulkProductUpload";
+import { formatPrice } from "../lib/utils";
 
 type AdminView = 'overview' | 'products' | 'categories' | 'orders' | 'customers' | 'support';
 
@@ -96,7 +97,7 @@ function OverviewView({ analytics }: { analytics: any }) {
             <div className="ml-4">
               <p className="text-sm font-medium text-gray-600">Total Sales</p>
               <p className="text-2xl font-bold text-gray-900">
-                ${analytics?.totalSales?.toLocaleString() || '0'}
+                {formatPrice(analytics?.totalSales || 0)}
               </p>
             </div>
           </div>
@@ -138,7 +139,7 @@ function OverviewView({ analytics }: { analytics: any }) {
             <div className="ml-4">
               <p className="text-sm font-medium text-gray-600">Avg Order Value</p>
               <p className="text-2xl font-bold text-gray-900">
-                ${analytics?.averageOrderValue?.toFixed(2) || '0'}
+                {formatPrice(analytics?.averageOrderValue || 0)}
               </p>
             </div>
           </div>
@@ -180,7 +181,7 @@ function OverviewView({ analytics }: { analytics: any }) {
                     {order.user?.name || 'Unknown'}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    ${order.totalAmount.toFixed(2)}
+                    {formatPrice(order.totalAmount)}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <span className={`px-2 py-1 text-xs font-medium rounded-full ${getOrderStatusColor(order.orderStatus)}`}>
@@ -200,7 +201,7 @@ function OverviewView({ analytics }: { analytics: any }) {
   );
 }
 
-// Products Management Component
+// Products Management Component with Delete Functionality
 function ProductsView({ 
   products, 
   selectedProduct, 
@@ -210,6 +211,19 @@ function ProductsView({
   showBulkUpload,
   setShowBulkUpload
 }: any) {
+  const deleteProduct = useMutation(api.admin.deleteProduct);
+
+  const handleDeleteProduct = async (productId: string, productName: string) => {
+    if (window.confirm(`Are you sure you want to delete "${productName}"? This action cannot be undone and will remove the product from all customer carts and wishlists.`)) {
+      try {
+        await deleteProduct({ productId: productId as any });
+        toast.success("Product deleted successfully");
+      } catch (error: any) {
+        toast.error(error.message || "Failed to delete product");
+      }
+    }
+  };
+
   if (showAddProduct || selectedProduct) {
     return (
       <ProductForm 
@@ -301,7 +315,7 @@ function ProductsView({
                     {product.category}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    ${product.price}
+                    {formatPrice(product.price)}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                     {product.inventory}
@@ -320,7 +334,10 @@ function ProductsView({
                     >
                       Edit
                     </button>
-                    <button className="text-red-600 hover:text-red-900">
+                    <button 
+                      onClick={() => handleDeleteProduct(product._id, product.name)}
+                      className="text-red-600 hover:text-red-900"
+                    >
                       Delete
                     </button>
                   </td>
@@ -334,16 +351,9 @@ function ProductsView({
   );
 }
 
-// Product Form Component
+// Product Form Component for Add/Edit functionality
 function ProductForm({ productId, onBack }: { productId?: string; onBack: () => void }) {
-  const product = useQuery(api.products.getProduct, productId ? { productId: productId as any } : "skip");
-  const categories = useQuery(api.categories.getAllCategories);
-  
-  const createProduct = useMutation(api.admin.createProduct);
-  const updateProduct = useMutation(api.admin.updateProduct);
-  const generateUploadUrl = useMutation(api.admin.generateUploadUrl);
-
-  const [form, setForm] = useState({
+  const [formData, setFormData] = useState({
     name: '',
     description: '',
     price: '',
@@ -351,129 +361,169 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
     category: '',
     brand: '',
     inventory: '',
+    imageUrls: [''],
     isActive: true,
     tags: '',
     specifications: {
       weight: '',
       dimensions: '',
       color: '',
-      material: '',
+      material: ''
     }
   });
+  const [isLoading, setIsLoading] = useState(false);
+  const [imageFiles, setImageFiles] = useState<FileList | null>(null);
 
-  const [images, setImages] = useState<File[]>([]);
-  const [uploading, setUploading] = useState(false);
+  // Get existing product data for editing
+  const existingProduct = useQuery(api.products.getProduct, 
+    productId ? { productId: productId as any } : "skip"
+  );
 
-  // Initialize form with product data if editing
+  const addProduct = useMutation(api.admin.createProduct);
+  const updateProduct = useMutation(api.admin.updateProduct);
+  const generateUploadUrl = useMutation(api.admin.generateUploadUrl);
+
+  // Load existing product data when editing
   useEffect(() => {
-    if (product) {
-      setForm({
-        name: product.name || '',
-        description: product.description || '',
-        price: product.price?.toString() || '',
-        originalPrice: product.originalPrice?.toString() || '',
-        category: product.category || '',
-        brand: product.brand || '',
-        inventory: product.inventory?.toString() || '',
-        isActive: product.isActive !== undefined ? product.isActive : true,
-        tags: product.tags?.join(', ') || '',
+    if (existingProduct) {
+      setFormData({
+        name: existingProduct.name || '',
+        description: existingProduct.description || '',
+        price: existingProduct.price?.toString() || '',
+        originalPrice: existingProduct.originalPrice?.toString() || '',
+        category: existingProduct.category || '',
+        brand: existingProduct.brand || '',
+        inventory: existingProduct.inventory?.toString() || '',
+        imageUrls: existingProduct.imageUrls?.filter(url => url != null) || [''],
+        isActive: existingProduct.isActive ?? true,
+        tags: existingProduct.tags?.join(', ') || '',
         specifications: {
-          weight: product.specifications?.weight || '',
-          dimensions: product.specifications?.dimensions || '',
-          color: product.specifications?.color || '',
-          material: product.specifications?.material || '',
+          weight: existingProduct.specifications?.weight || '',
+          dimensions: existingProduct.specifications?.dimensions || '',
+          color: existingProduct.specifications?.color || '',
+          material: existingProduct.specifications?.material || ''
         }
       });
     }
-  }, [product]);
+  }, [existingProduct]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setUploading(true);
-
-    try {
-      // Upload images
-      const imageIds = [];
-      for (const image of images) {
-        const uploadUrl = await generateUploadUrl();
-        const result = await fetch(uploadUrl, {
-          method: "POST",
-          headers: { "Content-Type": image.type },
-          body: image,
-        });
-        const { storageId } = await result.json();
-        imageIds.push(storageId);
-      }
-
-      const productData = {
-        name: form.name,
-        description: form.description,
-        price: parseFloat(form.price),
-        originalPrice: form.originalPrice ? parseFloat(form.originalPrice) : undefined,
-        category: form.category,
-        brand: form.brand,
-        inventory: parseInt(form.inventory),
-        isActive: form.isActive,
-        tags: form.tags.split(',').map(tag => tag.trim()).filter(Boolean),
-        specifications: form.specifications,
-        images: imageIds,
-      };
-
-      if (productId) {
-        await updateProduct({ productId: productId as any, ...productData });
-        toast.success("Product updated successfully");
-      } else {
-        await createProduct(productData);
-        toast.success("Product created successfully");
-      }
-
-      onBack();
-    } catch (error) {
-      toast.error("Failed to save product");
-    } finally {
-      setUploading(false);
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    const { name, value, type } = e.target;
+    if (name.startsWith('specifications.')) {
+      const specField = name.split('.')[1];
+      setFormData(prev => ({
+        ...prev,
+        specifications: {
+          ...prev.specifications,
+          [specField]: value
+        }
+      }));
+    } else {
+      setFormData(prev => ({
+        ...prev,
+        [name]: type === 'checkbox' ? (e.target as HTMLInputElement).checked : value
+      }));
     }
   };
 
-  // Filter active categories for the dropdown
-  const activeCategories = categories?.filter(cat => cat.isActive) || [];
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setImageFiles(e.target.files);
+  };
+
+  const uploadImages = async (): Promise<any[]> => {
+    // If editing and no new files selected, keep existing images
+    if (!imageFiles && productId && existingProduct?.images) {
+      return existingProduct.images;
+    }
+    
+    // If no files selected and creating new product, return empty array
+    if (!imageFiles) return [];
+    
+    const imageIds = [];
+    for (let i = 0; i < Math.min(imageFiles.length, 5); i++) {
+      const file = imageFiles[i];
+      const uploadUrl = await generateUploadUrl();
+      
+      const result = await fetch(uploadUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': file.type },
+        body: file,
+      });
+      
+      if (result.ok) {
+        const { storageId } = await result.json();
+        imageIds.push(storageId);
+      }
+    }
+    
+    return imageIds;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+
+    try {
+      const imageIds = await uploadImages();
+      
+      const productData = {
+        name: formData.name,
+        description: formData.description,
+        price: parseFloat(formData.price),
+        originalPrice: formData.originalPrice ? parseFloat(formData.originalPrice) : undefined,
+        category: formData.category,
+        brand: formData.brand,
+        inventory: parseInt(formData.inventory),
+        images: imageIds as any,
+        isActive: formData.isActive,
+        tags: formData.tags.split(',').map(tag => tag.trim()).filter(tag => tag.length > 0),
+        specifications: formData.specifications
+      };
+
+      if (productId) {
+        // Update existing product
+        await updateProduct({
+          productId: productId as any,
+          ...productData
+        });
+        toast.success('Product updated successfully!');
+      } else {
+        // Add new product
+        await addProduct(productData);
+        toast.success('Product added successfully!');
+      }
+      
+      onBack();
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to save product');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <button
-          onClick={onBack}
-          className="flex items-center gap-2 text-blue-600 hover:text-blue-800"
+    <div className="max-w-6xl mx-auto">
+      <div className="mb-6">
+        <button 
+          onClick={onBack} 
+          className="flex items-center text-blue-600 hover:text-blue-800 mb-4"
         >
-          <span>←</span>
-          Back to Products
+          ← Back to Products
         </button>
-        <h2 className="text-3xl font-bold text-gray-900">
+        <h2 className="text-2xl font-bold text-gray-900">
           {productId ? 'Edit Product' : 'Add New Product'}
         </h2>
-        {productId && !product && (
-          <div className="text-blue-600">
-            <span>Loading product data...</span>
-          </div>
-        )}
-        {productId && product && (
-          <div className="text-green-600 text-sm">
-            ✓ Editing: {product.name}
+        {productId && (
+          <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+            <p className="text-blue-800 text-sm">
+              📝 <strong>Editing Mode:</strong> All fields are pre-filled with current values. Modify only what you need to change.
+            </p>
           </div>
         )}
       </div>
 
-      {productId && product && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
-          <div className="flex items-center gap-2">
-            <span className="text-blue-600">📝</span>
-            <span className="text-blue-800 font-medium">Editing Mode:</span>
-            <span className="text-blue-700">All fields are pre-filled with current values. Modify only what you need to change.</span>
-          </div>
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="bg-white rounded-lg shadow p-6 space-y-6">
+      <form onSubmit={handleSubmit} className="bg-white shadow-lg rounded-lg p-6 space-y-6">
+        {/* Basic Information */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -481,10 +531,12 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
             </label>
             <input
               type="text"
+              name="name"
+              value={formData.name}
+              onChange={handleInputChange}
               required
-              value={form.name}
-              onChange={(e) => setForm(prev => ({ ...prev, name: e.target.value }))}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              placeholder="Converse Chuck Taylor All Star"
             />
           </div>
 
@@ -494,10 +546,12 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
             </label>
             <input
               type="text"
+              name="brand"
+              value={formData.brand}
+              onChange={handleInputChange}
               required
-              value={form.brand}
-              onChange={(e) => setForm(prev => ({ ...prev, brand: e.target.value }))}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              placeholder="Converse"
             />
           </div>
 
@@ -506,23 +560,23 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
               Category *
             </label>
             <select
+              name="category"
+              value={formData.category}
+              onChange={handleInputChange}
               required
-              value={form.category}
-              onChange={(e) => setForm(prev => ({ ...prev, category: e.target.value }))}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             >
               <option value="">Select Category</option>
-              {activeCategories.map((category) => (
-                <option key={category._id} value={category.name}>
-                  {category.name} ({category.productCount} products)
-                </option>
-              ))}
+              <option value="Footwear">Footwear</option>
+              <option value="Electronics">Electronics</option>
+              <option value="Clothing">Clothing</option>
+              <option value="Books">Books</option>
+              <option value="Home & Garden">Home & Garden</option>
+              <option value="Sports">Sports</option>
+              <option value="Beauty">Beauty</option>
+              <option value="Toys">Toys</option>
+              <option value="Food">Food</option>
             </select>
-            {activeCategories.length === 0 && (
-              <p className="text-sm text-red-600 mt-1">
-                No active categories found. Please create categories first.
-              </p>
-            )}
           </div>
 
           <div>
@@ -531,11 +585,14 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
             </label>
             <input
               type="number"
-              step="0.01"
+              name="price"
+              value={formData.price}
+              onChange={handleInputChange}
               required
-              value={form.price}
-              onChange={(e) => setForm(prev => ({ ...prev, price: e.target.value }))}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+              min="0"
+              step="0.01"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              placeholder="65"
             />
           </div>
 
@@ -545,10 +602,13 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
             </label>
             <input
               type="number"
+              name="originalPrice"
+              value={formData.originalPrice}
+              onChange={handleInputChange}
+              min="0"
               step="0.01"
-              value={form.originalPrice}
-              onChange={(e) => setForm(prev => ({ ...prev, originalPrice: e.target.value }))}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              placeholder="75"
             />
           </div>
 
@@ -558,145 +618,158 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
             </label>
             <input
               type="number"
+              name="inventory"
+              value={formData.inventory}
+              onChange={handleInputChange}
               required
-              value={form.inventory}
-              onChange={(e) => setForm(prev => ({ ...prev, inventory: e.target.value }))}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+              min="0"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              placeholder="120"
             />
           </div>
         </div>
 
+        {/* Description */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
             Description *
           </label>
           <textarea
+            name="description"
+            value={formData.description}
+            onChange={handleInputChange}
             required
             rows={4}
-            value={form.description}
-            onChange={(e) => setForm(prev => ({ ...prev, description: e.target.value }))}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            placeholder="Classic canvas sneakers with timeless design"
           />
         </div>
 
+        {/* Product Images */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
             Product Images
           </label>
-          <input
-            type="file"
-            multiple
-            accept="image/*"
-            onChange={(e) => setImages(Array.from(e.target.files || []))}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-          />
-          <p className="text-sm text-gray-500 mt-1">Upload up to 5 images</p>
+          <div className="border-2 border-dashed border-gray-300 rounded-lg p-4">
+            <input
+              type="file"
+              multiple
+              accept="image/*"
+              onChange={handleImageChange}
+              className="w-full"
+            />
+            <p className="text-sm text-gray-500 mt-2">
+              Upload up to 5 images. Current images will be replaced if new files are selected.
+            </p>
+          </div>
         </div>
 
+        {/* Tags */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
             Tags (comma separated)
           </label>
           <input
             type="text"
-            value={form.tags}
-            onChange={(e) => setForm(prev => ({ ...prev, tags: e.target.value }))}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-            placeholder="e.g., electronics, smartphone, premium"
+            name="tags"
+            value={formData.tags}
+            onChange={handleInputChange}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            placeholder="casual, classic, canvas, lifestyle"
           />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Weight
-            </label>
-            <input
-              type="text"
-              value={form.specifications.weight}
-              onChange={(e) => setForm(prev => ({ 
-                ...prev, 
-                specifications: { ...prev.specifications, weight: e.target.value }
-              }))}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
+        {/* Specifications */}
+        <div>
+          <h3 className="text-lg font-medium text-gray-900 mb-4">Product Specifications</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Weight
+              </label>
+              <input
+                type="text"
+                name="specifications.weight"
+                value={formData.specifications.weight}
+                onChange={handleInputChange}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                placeholder="400g"
+              />
+            </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Dimensions
-            </label>
-            <input
-              type="text"
-              value={form.specifications.dimensions}
-              onChange={(e) => setForm(prev => ({ 
-                ...prev, 
-                specifications: { ...prev.specifications, dimensions: e.target.value }
-              }))}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Dimensions
+              </label>
+              <input
+                type="text"
+                name="specifications.dimensions"
+                value={formData.specifications.dimensions}
+                onChange={handleInputChange}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                placeholder="30cm x 20cm x 12cm"
+              />
+            </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Color
-            </label>
-            <input
-              type="text"
-              value={form.specifications.color}
-              onChange={(e) => setForm(prev => ({ 
-                ...prev, 
-                specifications: { ...prev.specifications, color: e.target.value }
-              }))}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Color
+              </label>
+              <input
+                type="text"
+                name="specifications.color"
+                value={formData.specifications.color}
+                onChange={handleInputChange}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                placeholder="White"
+              />
+            </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Material
-            </label>
-            <input
-              type="text"
-              value={form.specifications.material}
-              onChange={(e) => setForm(prev => ({ 
-                ...prev, 
-                specifications: { ...prev.specifications, material: e.target.value }
-              }))}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-            />
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Material
+              </label>
+              <input
+                type="text"
+                name="specifications.material"
+                value={formData.specifications.material}
+                onChange={handleInputChange}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                placeholder="Canvas"
+              />
+            </div>
           </div>
         </div>
 
-        <div className="flex items-center">
-          <input
-            type="checkbox"
-            id="isActive"
-            checked={form.isActive}
-            onChange={(e) => setForm(prev => ({ ...prev, isActive: e.target.checked }))}
-            className="mr-2"
-          />
-          <label htmlFor="isActive" className="text-sm text-gray-700">
-            Product is active and visible to customers
+        {/* Active Status */}
+        <div>
+          <label className="flex items-center">
+            <input
+              type="checkbox"
+              name="isActive"
+              checked={formData.isActive}
+              onChange={handleInputChange}
+              className="rounded border-gray-300 text-blue-600 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200 focus:ring-opacity-50"
+            />
+            <span className="ml-2 text-sm font-medium text-gray-700">Product is active and visible to customers</span>
           </label>
         </div>
 
-        <div className="flex justify-end gap-4">
+        {/* Form Actions */}
+        <div className="flex justify-end gap-4 pt-6 border-t border-gray-200">
           <button
             type="button"
             onClick={onBack}
-            className="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+            className="px-6 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
           >
             Cancel
           </button>
           <button
             type="submit"
-            disabled={uploading || activeCategories.length === 0 || (productId ? !product : false)}
-            className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400"
+            disabled={isLoading}
+            className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {uploading ? 'Saving...' : 
-             (productId && !product) ? 'Loading...' :
-             (productId ? 'Update Product' : 'Create Product')}
+            {isLoading ? 'Saving...' : (productId ? 'Update Product' : 'Add Product')}
           </button>
         </div>
       </form>
@@ -704,125 +777,108 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
   );
 }
 
-// Orders Management Component
 function OrdersView({ orders, selectedOrder, setSelectedOrder }: any) {
   const updateOrderStatus = useMutation(api.admin.updateOrderStatus);
 
-  const handleStatusUpdate = async (orderId: string, status: string) => {
+  const handleStatusChange = async (orderId: string, newStatus: string) => {
     try {
-      await updateOrderStatus({ orderId: orderId as any, status: status as any });
-      toast.success("Order status updated");
-    } catch (error) {
-      toast.error("Failed to update order status");
+      await updateOrderStatus({ orderId: orderId as any, status: newStatus as any });
+      toast.success('Order status updated successfully');
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update order status');
     }
   };
 
   if (selectedOrder) {
     const order = orders?.find((o: any) => o._id === selectedOrder);
-    if (!order) return null;
+    if (!order) return <div>Order not found</div>;
 
     return (
       <div className="space-y-6">
         <div className="flex items-center gap-4">
           <button
             onClick={() => setSelectedOrder(null)}
-            className="flex items-center gap-2 text-blue-600 hover:text-blue-800"
+            className="text-blue-600 hover:text-blue-800 flex items-center gap-2"
           >
-            <span>←</span>
-            Back to Orders
+            ← Back to Orders
           </button>
-          <h2 className="text-3xl font-bold text-gray-900">
-            Order #{order.orderNumber}
-          </h2>
+          <h2 className="text-2xl font-bold text-gray-900">Order #{order.orderNumber}</h2>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Order Details */}
-          <div className="lg:col-span-2 space-y-6">
-            <div className="bg-white rounded-lg shadow p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Order Items</h3>
-              <div className="space-y-4">
-                {order.items.map((item: any, index: number) => (
-                  <div key={index} className="flex items-center justify-between py-4 border-b border-gray-200">
-                    <div>
-                      <h4 className="font-medium text-gray-900">{item.productName}</h4>
-                      <p className="text-sm text-gray-600">Quantity: {item.quantity}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-medium text-gray-900">${(item.price * item.quantity).toFixed(2)}</p>
-                      <p className="text-sm text-gray-600">${item.price} each</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-4 pt-4 border-t border-gray-200">
-                <div className="flex justify-between items-center">
-                  <span className="text-lg font-semibold text-gray-900">Total Amount:</span>
-                  <span className="text-lg font-bold text-gray-900">${order.totalAmount.toFixed(2)}</span>
-                </div>
+        <div className="bg-white rounded-lg shadow-md p-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <h3 className="text-lg font-semibold mb-4">Order Details</h3>
+              <div className="space-y-2">
+                <p><span className="font-medium">Order ID:</span> #{order.orderNumber}</p>
+                <p><span className="font-medium">Customer:</span> {order.user?.name || 'Unknown'}</p>
+                <p><span className="font-medium">Email:</span> {order.user?.email || 'Unknown'}</p>
+                <p><span className="font-medium">Total Amount:</span> {formatPrice(order.totalAmount)}</p>
+                <p><span className="font-medium">Order Date:</span> {new Date(order._creationTime).toLocaleDateString()}</p>
+                <p><span className="font-medium">Payment Status:</span> 
+                  <span className={`ml-2 px-2 py-1 text-xs font-medium rounded-full ${
+                    order.paymentStatus === 'paid' ? 'bg-green-100 text-green-800' :
+                    order.paymentStatus === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                    'bg-red-100 text-red-800'
+                  }`}>
+                    {order.paymentStatus}
+                  </span>
+                </p>
               </div>
             </div>
-
-            <div className="bg-white rounded-lg shadow p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Shipping Address</h3>
-              <div className="text-gray-700">
-                <p className="font-medium">{order.shippingAddress.fullName}</p>
-                <p>{order.shippingAddress.addressLine1}</p>
-                {order.shippingAddress.addressLine2 && <p>{order.shippingAddress.addressLine2}</p>}
-                <p>{order.shippingAddress.city}, {order.shippingAddress.state} {order.shippingAddress.zipCode}</p>
-                <p>{order.shippingAddress.country}</p>
-                <p className="mt-2">Phone: {order.shippingAddress.phone}</p>
-              </div>
+            
+            <div>
+              <h3 className="text-lg font-semibold mb-4">Order Status</h3>
+              <select
+                value={order.orderStatus}
+                onChange={(e) => handleStatusChange(order._id, e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="pending">Pending</option>
+                <option value="confirmed">Confirmed</option>
+                <option value="processing">Processing</option>
+                <option value="shipped">Shipped</option>
+                <option value="delivered">Delivered</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
             </div>
           </div>
 
-          {/* Order Status */}
-          <div className="space-y-6">
-            <div className="bg-white rounded-lg shadow p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Order Status</h3>
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Current Status
-                  </label>
-                  <select
-                    value={order.orderStatus}
-                    onChange={(e) => handleStatusUpdate(order._id, e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="pending">Pending</option>
-                    <option value="confirmed">Confirmed</option>
-                    <option value="processing">Processing</option>
-                    <option value="shipped">Shipped</option>
-                    <option value="delivered">Delivered</option>
-                    <option value="cancelled">Cancelled</option>
-                  </select>
-                </div>
+          <div className="mt-6">
+            <h3 className="text-lg font-semibold mb-4">Items</h3>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Product</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Price</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Quantity</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total</th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {order.items.map((item: any, index: number) => (
+                    <tr key={index}>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{item.productName}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{formatPrice(item.price)}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{item.quantity}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{formatPrice(item.price * item.quantity)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Payment Status
-                  </label>
-                  <span className={`px-2 py-1 text-xs font-medium rounded-full ${getPaymentStatusColor(order.paymentStatus)}`}>
-                    {order.paymentStatus}
-                  </span>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Order Date
-                  </label>
-                  <p className="text-gray-900">{new Date(order._creationTime).toLocaleDateString()}</p>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Customer
-                  </label>
-                  <p className="text-gray-900">{order.user?.name || 'Unknown'}</p>
-                  <p className="text-sm text-gray-600">{order.user?.email}</p>
-                </div>
-              </div>
+          <div className="mt-6">
+            <h3 className="text-lg font-semibold mb-4">Shipping Address</h3>
+            <div className="bg-gray-50 p-4 rounded-lg">
+              <p className="font-medium">{order.shippingAddress.fullName}</p>
+              <p>{order.shippingAddress.addressLine1}</p>
+              {order.shippingAddress.addressLine2 && <p>{order.shippingAddress.addressLine2}</p>}
+              <p>{order.shippingAddress.city}, {order.shippingAddress.state} {order.shippingAddress.zipCode}</p>
+              <p>{order.shippingAddress.country}</p>
+              <p>Phone: {order.shippingAddress.phone}</p>
             </div>
           </div>
         </div>
@@ -832,64 +888,45 @@ function OrdersView({ orders, selectedOrder, setSelectedOrder }: any) {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-3xl font-bold text-gray-900">Orders Management</h2>
+      <div className="flex justify-between items-center">
+        <h2 className="text-3xl font-bold text-gray-900">Orders Management</h2>
+      </div>
 
       <div className="bg-white rounded-lg shadow overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Order ID
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Customer
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Amount
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Payment
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Status
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Date
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Actions
-                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Order ID</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Payment</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {orders?.map((order: any) => (
                 <tr key={order._id}>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                    #{order.orderNumber}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div>
-                      <div className="text-sm font-medium text-gray-900">{order.user?.name || 'Unknown'}</div>
-                      <div className="text-sm text-gray-500">{order.user?.email}</div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    ${order.totalAmount.toFixed(2)}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <span className={`px-2 py-1 text-xs font-medium rounded-full ${getPaymentStatusColor(order.paymentStatus)}`}>
-                      {order.paymentStatus}
-                    </span>
-                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">#{order.orderNumber}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{order.user?.name || 'Unknown'}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{formatPrice(order.totalAmount)}</td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <span className={`px-2 py-1 text-xs font-medium rounded-full ${getOrderStatusColor(order.orderStatus)}`}>
                       {order.orderStatus}
                     </span>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {new Date(order._creationTime).toLocaleDateString()}
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <span className={`px-2 py-1 text-xs font-medium rounded-full ${
+                      order.paymentStatus === 'paid' ? 'bg-green-100 text-green-800' :
+                      order.paymentStatus === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                      'bg-red-100 text-red-800'
+                    }`}>
+                      {order.paymentStatus}
+                    </span>
                   </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{new Date(order._creationTime).toLocaleDateString()}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                     <button
                       onClick={() => setSelectedOrder(order._id)}
@@ -908,32 +945,24 @@ function OrdersView({ orders, selectedOrder, setSelectedOrder }: any) {
   );
 }
 
-// Customers View Component
-function CustomersView({ customers }: { customers: any }) {
+function CustomersView({ customers }: any) {
   return (
     <div className="space-y-6">
-      <h2 className="text-3xl font-bold text-gray-900">Customers</h2>
+      <div className="flex justify-between items-center">
+        <h2 className="text-3xl font-bold text-gray-900">Customers Management</h2>
+      </div>
 
       <div className="bg-white rounded-lg shadow overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Customer
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Email
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Orders
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Total Spent
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Joined
-                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Orders</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Spent</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Join Date</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
@@ -942,9 +971,9 @@ function CustomersView({ customers }: { customers: any }) {
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex items-center">
                       <div className="h-10 w-10 flex-shrink-0">
-                        <div className="h-10 w-10 rounded-full bg-gray-200 flex items-center justify-center">
-                          <span className="text-sm font-medium text-gray-700">
-                            {customer.name?.charAt(0) || 'U'}
+                        <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center">
+                          <span className="text-sm font-medium text-blue-800">
+                            {customer.name?.charAt(0)?.toUpperCase() || 'U'}
                           </span>
                         </div>
                       </div>
@@ -953,17 +982,14 @@ function CustomersView({ customers }: { customers: any }) {
                       </div>
                     </div>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {customer.email}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {customer.orderCount || 0}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    ${customer.totalSpent?.toFixed(2) || '0.00'}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {new Date(customer._creationTime).toLocaleDateString()}
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{customer.email}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{customer.orderCount || 0}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{formatPrice(customer.totalSpent || 0)}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{new Date(customer._creationTime).toLocaleDateString()}</td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <span className="px-2 py-1 text-xs font-medium rounded-full bg-green-100 text-green-800">
+                      Active
+                    </span>
                   </td>
                 </tr>
               ))}
@@ -971,38 +997,77 @@ function CustomersView({ customers }: { customers: any }) {
           </table>
         </div>
       </div>
+
+      {customers?.length === 0 && (
+        <div className="text-center py-12">
+          <div className="text-gray-400 text-6xl mb-4">👥</div>
+          <h3 className="text-lg font-medium text-gray-900 mb-2">No customers yet</h3>
+          <p className="text-gray-500">Customers will appear here when they sign up and place orders.</p>
+        </div>
+      )}
     </div>
   );
 }
 
-// Support View Component
-function SupportView({ tickets }: { tickets: any }) {
-  const updateTicketStatus = useMutation(api.support.updateTicketStatus);
-  const addAdminMessage = useMutation(api.support.addAdminMessage);
-
+function SupportView({ tickets }: any) {
   const [selectedTicket, setSelectedTicket] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string>('all');
   const [newMessage, setNewMessage] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleStatusUpdate = async (ticketId: string, status: string) => {
+  const updateTicketStatus = useMutation(api.support.updateTicketStatus);
+  const addAdminMessage = useMutation(api.support.addMessage);
+
+  const handleStatusUpdate = async (ticketId: string, newStatus: string) => {
     try {
-      await updateTicketStatus({ ticketId: ticketId as any, status: status as any });
-      toast.success("Ticket status updated");
-    } catch (error) {
-      toast.error("Failed to update ticket status");
+      await updateTicketStatus({ ticketId: ticketId as any, status: newStatus as any });
+      toast.success('Ticket status updated successfully');
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update ticket status');
     }
   };
 
   const handleAddMessage = async (ticketId: string) => {
     if (!newMessage.trim()) return;
     
+    setIsLoading(true);
     try {
-      await addAdminMessage({ ticketId: ticketId as any, message: newMessage });
+      await addAdminMessage({ 
+        ticketId: ticketId as any, 
+        message: newMessage.trim() 
+      });
       setNewMessage('');
-      toast.success("Message sent");
-    } catch (error) {
-      toast.error("Failed to send message");
+      toast.success('Message sent successfully');
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to send message');
+    } finally {
+      setIsLoading(false);
     }
   };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'open': return 'bg-blue-100 text-blue-800';
+      case 'in_progress': return 'bg-yellow-100 text-yellow-800';
+      case 'resolved': return 'bg-green-100 text-green-800';
+      case 'closed': return 'bg-gray-100 text-gray-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const getPriorityColor = (priority: string) => {
+    switch (priority) {
+      case 'urgent': return 'bg-red-100 text-red-800';
+      case 'high': return 'bg-orange-100 text-orange-800';
+      case 'medium': return 'bg-yellow-100 text-yellow-800';
+      case 'low': return 'bg-green-100 text-green-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const filteredTickets = tickets?.filter((ticket: any) => 
+    statusFilter === 'all' || ticket.status === statusFilter
+  ) || [];
 
   const selectedTicketData = selectedTicket 
     ? tickets?.find((t: any) => t._id === selectedTicket)
@@ -1014,125 +1079,87 @@ function SupportView({ tickets }: { tickets: any }) {
         <div className="flex items-center gap-4">
           <button
             onClick={() => setSelectedTicket(null)}
-            className="flex items-center gap-2 text-blue-600 hover:text-blue-800"
+            className="text-blue-600 hover:text-blue-800 flex items-center gap-2"
           >
-            <span>←</span>
-            Back to Tickets
+            ← Back to Support Tickets
           </button>
-          <h2 className="text-3xl font-bold text-gray-900">
-            Support Ticket #{selectedTicketData._id.slice(-6)}
-          </h2>
+          <h2 className="text-2xl font-bold text-gray-900">Ticket #{selectedTicketData._id.slice(-6)}</h2>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2">
-            <div className="bg-white rounded-lg shadow p-6">
-              <div className="mb-6">
-                <h3 className="text-xl font-semibold text-gray-900 mb-2">
-                  {selectedTicketData.subject}
-                </h3>
-                <p className="text-gray-600 mb-4">{selectedTicketData.description}</p>
-                <div className="flex gap-2">
-                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${getSupportStatusColor(selectedTicketData.status)}`}>
-                    {selectedTicketData.status.replace('_', ' ').toUpperCase()}
+        <div className="bg-white rounded-lg shadow-md p-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div>
+              <h3 className="text-lg font-semibold mb-4">Ticket Details</h3>
+              <div className="space-y-2">
+                <p><span className="font-medium">Subject:</span> {selectedTicketData.subject}</p>
+                <p><span className="font-medium">Customer:</span> {selectedTicketData.user?.name || 'Unknown'}</p>
+                <p><span className="font-medium">Email:</span> {selectedTicketData.user?.email || 'Unknown'}</p>
+                <p><span className="font-medium">Created:</span> {new Date(selectedTicketData._creationTime).toLocaleDateString()}</p>
+                <p><span className="font-medium">Priority:</span> 
+                  <span className={`ml-2 px-2 py-1 text-xs font-medium rounded-full ${getPriorityColor(selectedTicketData.priority)}`}>
+                    {selectedTicketData.priority.toUpperCase()}
                   </span>
-                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${getSupportPriorityColor(selectedTicketData.priority)}`}>
-                    {selectedTicketData.priority.toUpperCase()} PRIORITY
-                  </span>
-                </div>
+                </p>
               </div>
-
-              <div className="space-y-4 mb-6">
-                <h4 className="font-semibold text-gray-900">Messages</h4>
-                {selectedTicketData.messages.map((message: any, index: number) => (
-                  <div
-                    key={index}
-                    className={`p-4 rounded-lg ${
-                      message.isAdmin 
-                        ? 'bg-blue-50 border-l-4 border-blue-500' 
-                        : 'bg-gray-50 border-l-4 border-gray-300'
-                    }`}
-                  >
-                    <div className="flex justify-between items-start mb-2">
-                      <span className="font-medium text-gray-900">
-                        {message.isAdmin ? 'Support Team' : selectedTicketData.user?.name || 'Customer'}
-                      </span>
-                      <span className="text-sm text-gray-500">
-                        {new Date(message.timestamp).toLocaleString()}
-                      </span>
-                    </div>
-                    <p className="text-gray-700">{message.message}</p>
-                  </div>
-                ))}
-              </div>
-
-              {selectedTicketData.status !== 'closed' && (
-                <div className="border-t pt-6">
-                  <h4 className="font-medium text-gray-900 mb-3">Add Admin Response</h4>
-                  <div className="flex gap-3">
-                    <textarea
-                      value={newMessage}
-                      onChange={(e) => setNewMessage(e.target.value)}
-                      placeholder="Type your response..."
-                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 resize-none"
-                      rows={3}
-                    />
-                    <button
-                      onClick={() => handleAddMessage(selectedTicket)}
-                      disabled={!newMessage.trim()}
-                      className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
-                    >
-                      Send
-                    </button>
-                  </div>
-                </div>
-              )}
+            </div>
+            
+            <div>
+              <h3 className="text-lg font-semibold mb-4">Status Management</h3>
+              <select
+                value={selectedTicketData.status}
+                onChange={(e) => handleStatusUpdate(selectedTicketData._id, e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="open">Open</option>
+                <option value="in_progress">In Progress</option>
+                <option value="resolved">Resolved</option>
+                <option value="closed">Closed</option>
+              </select>
             </div>
           </div>
 
-          <div>
-            <div className="bg-white rounded-lg shadow p-6">
-              <h4 className="font-semibold text-gray-900 mb-4">Ticket Details</h4>
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Status
-                  </label>
-                  <select
-                    value={selectedTicketData.status}
-                    onChange={(e) => handleStatusUpdate(selectedTicket, e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="open">Open</option>
-                    <option value="in_progress">In Progress</option>
-                    <option value="resolved">Resolved</option>
-                    <option value="closed">Closed</option>
-                  </select>
-                </div>
+          <div className="border-t pt-6">
+            <h3 className="text-lg font-semibold mb-4">Description</h3>
+            <p className="text-gray-700 bg-gray-50 p-4 rounded-lg">{selectedTicketData.description}</p>
+          </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Customer
-                  </label>
-                  <p className="text-gray-900">{selectedTicketData.user?.name || 'Unknown'}</p>
-                  <p className="text-sm text-gray-600">{selectedTicketData.user?.email}</p>
+          <div className="border-t pt-6 mt-6">
+            <h3 className="text-lg font-semibold mb-4">Messages</h3>
+            <div className="space-y-4 max-h-96 overflow-y-auto">
+              {selectedTicketData.messages?.map((message: any, index: number) => (
+                <div key={index} className={`p-4 rounded-lg ${
+                  message.isAdmin ? 'bg-blue-50 ml-8' : 'bg-gray-50 mr-8'
+                }`}>
+                  <div className="flex justify-between items-start mb-2">
+                    <span className="font-medium text-sm">
+                      {message.isAdmin ? 'Admin' : selectedTicketData.user?.name || 'Customer'}
+                    </span>
+                    <span className="text-xs text-gray-500">
+                      {new Date(message.timestamp).toLocaleString()}
+                    </span>
+                  </div>
+                  <p className="text-gray-700">{message.message}</p>
                 </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Created
-                  </label>
-                  <p className="text-gray-900">{new Date(selectedTicketData._creationTime).toLocaleDateString()}</p>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Priority
-                  </label>
-                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${getSupportPriorityColor(selectedTicketData.priority)}`}>
-                    {selectedTicketData.priority.toUpperCase()}
-                  </span>
-                </div>
+              )) || []}
+            </div>
+            
+            <div className="mt-4">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newMessage}
+                  onChange={(e) => setNewMessage(e.target.value)}
+                  placeholder="Type your reply..."
+                  className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  onKeyPress={(e) => e.key === 'Enter' && handleAddMessage(selectedTicketData._id)}
+                />
+                <button
+                  onClick={() => handleAddMessage(selectedTicketData._id)}
+                  disabled={!newMessage.trim() || isLoading}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
+                >
+                  {isLoading ? 'Sending...' : 'Send'}
+                </button>
               </div>
             </div>
           </div>
@@ -1143,55 +1170,56 @@ function SupportView({ tickets }: { tickets: any }) {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-3xl font-bold text-gray-900">Support Tickets</h2>
+      <div className="flex justify-between items-center">
+        <h2 className="text-3xl font-bold text-gray-900">Support Management</h2>
+        <div className="flex gap-3">
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="all">All Tickets</option>
+            <option value="open">Open</option>
+            <option value="in_progress">In Progress</option>
+            <option value="resolved">Resolved</option>
+            <option value="closed">Closed</option>
+          </select>
+        </div>
+      </div>
 
       <div className="bg-white rounded-lg shadow overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Ticket
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Customer
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Priority
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Status
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Created
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Actions
-                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Ticket</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Subject</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Priority</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Created</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {tickets?.map((ticket: any) => (
+              {filteredTickets.map((ticket: any) => (
                 <tr key={ticket._id}>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div>
-                      <div className="text-sm font-medium text-gray-900">{ticket.subject}</div>
-                      <div className="text-sm text-gray-500 line-clamp-1">{ticket.description}</div>
-                    </div>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                    #{ticket._id.slice(-6)}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {ticket.user?.name || 'Unknown'}
+                  </td>
+                  <td className="px-6 py-4 text-sm text-gray-900 max-w-xs truncate">
+                    {ticket.subject}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <div>
-                      <div className="text-sm font-medium text-gray-900">{ticket.user?.name || 'Unknown'}</div>
-                      <div className="text-sm text-gray-500">{ticket.user?.email}</div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <span className={`px-2 py-1 text-xs font-medium rounded-full ${getSupportPriorityColor(ticket.priority)}`}>
+                    <span className={`px-2 py-1 text-xs font-medium rounded-full ${getPriorityColor(ticket.priority)}`}>
                       {ticket.priority.toUpperCase()}
                     </span>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <span className={`px-2 py-1 text-xs font-medium rounded-full ${getSupportStatusColor(ticket.status)}`}>
+                    <span className={`px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(ticket.status)}`}>
                       {ticket.status.replace('_', ' ').toUpperCase()}
                     </span>
                   </td>
@@ -1203,7 +1231,7 @@ function SupportView({ tickets }: { tickets: any }) {
                       onClick={() => setSelectedTicket(ticket._id)}
                       className="text-blue-600 hover:text-blue-900"
                     >
-                      View
+                      View Details
                     </button>
                   </td>
                 </tr>
@@ -1212,6 +1240,19 @@ function SupportView({ tickets }: { tickets: any }) {
           </table>
         </div>
       </div>
+
+      {filteredTickets.length === 0 && (
+        <div className="text-center py-12">
+          <div className="text-gray-400 text-6xl mb-4">🎧</div>
+          <h3 className="text-lg font-medium text-gray-900 mb-2">No support tickets</h3>
+          <p className="text-gray-500">
+            {statusFilter === 'all' 
+              ? 'No support tickets have been created yet.' 
+              : `No tickets with status "${statusFilter}" found.`
+            }
+          </p>
+        </div>
+      )}
     </div>
   );
 }
@@ -1225,36 +1266,6 @@ function getOrderStatusColor(status: string) {
     case 'shipped': return 'bg-indigo-100 text-indigo-800';
     case 'delivered': return 'bg-green-100 text-green-800';
     case 'cancelled': return 'bg-red-100 text-red-800';
-    default: return 'bg-gray-100 text-gray-800';
-  }
-}
-
-function getPaymentStatusColor(status: string) {
-  switch (status) {
-    case 'paid': return 'bg-green-100 text-green-800';
-    case 'pending': return 'bg-yellow-100 text-yellow-800';
-    case 'failed': return 'bg-red-100 text-red-800';
-    case 'refunded': return 'bg-gray-100 text-gray-800';
-    default: return 'bg-gray-100 text-gray-800';
-  }
-}
-
-function getSupportStatusColor(status: string) {
-  switch (status) {
-    case 'open': return 'bg-green-100 text-green-800';
-    case 'in_progress': return 'bg-blue-100 text-blue-800';
-    case 'resolved': return 'bg-purple-100 text-purple-800';
-    case 'closed': return 'bg-gray-100 text-gray-800';
-    default: return 'bg-gray-100 text-gray-800';
-  }
-}
-
-function getSupportPriorityColor(priority: string) {
-  switch (priority) {
-    case 'low': return 'bg-gray-100 text-gray-800';
-    case 'medium': return 'bg-yellow-100 text-yellow-800';
-    case 'high': return 'bg-orange-100 text-orange-800';
-    case 'urgent': return 'bg-red-100 text-red-800';
     default: return 'bg-gray-100 text-gray-800';
   }
 }
