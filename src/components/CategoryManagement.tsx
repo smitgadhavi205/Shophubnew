@@ -3,6 +3,22 @@ import { useQuery, useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { toast } from "sonner";
 
+// Function to get category icon based on category name
+const getCategoryIcon = (categoryName: string) => {
+  const iconMap: Record<string, string> = {
+    "Grains": "🌾",
+    "Masala & Spices": "🌶️",
+    "Oils & Ghee": "🛢️",
+    "Snacks & Namkeen": "🍿",
+    "Beverages": "🥤",
+    "Home & Cleaning": "🏠",
+    "Dry Fruits": "🥜",
+    "Other": "📦"
+  };
+  
+  return iconMap[categoryName] || "📁"; // Default folder icon if category not found
+};
+
 export function CategoryManagement() {
   const [showAddCategory, setShowAddCategory] = useState(false);
   const [editingCategory, setEditingCategory] = useState<string | null>(null);
@@ -151,7 +167,9 @@ export function CategoryManagement() {
                           />
                         ) : (
                           <div className="h-12 w-12 rounded-lg bg-gray-200 flex items-center justify-center">
-                            <span className="text-2xl">📁</span>
+                            <span className="text-2xl">
+                              {getCategoryIcon(category.name)}
+                            </span>
                           </div>
                         )}
                       </div>
@@ -233,7 +251,8 @@ export function CategoryManagement() {
               <div key={category.name} className="flex items-center justify-between py-2">
                 <div className="flex items-center">
                   <span className="text-sm font-medium text-gray-500 w-6">#{index + 1}</span>
-                  <span className="text-sm font-medium text-gray-900 ml-3">{category.name}</span>
+                  <span className="text-2xl mr-2">{getCategoryIcon(category.name)}</span>
+                  <span className="text-sm font-medium text-gray-900">{category.name}</span>
                 </div>
                 <span className="text-sm text-gray-600">{category.productCount} products</span>
               </div>

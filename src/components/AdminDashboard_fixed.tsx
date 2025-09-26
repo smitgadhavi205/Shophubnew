@@ -380,6 +380,28 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
   const [isLoading, setIsLoading] = useState(false);
   const [imageFiles, setImageFiles] = useState<FileList | null>(null);
 
+  // Fetch categories for the dropdown (using public query to avoid auth issues)
+  const allCategories = useQuery(api.categories.getAllCategoriesPublic) || [];
+  console.log('Categories query result:', allCategories); // Debug line
+  
+  // Filter out duplicate categories and only show active ones
+  const categories = allCategories
+    .filter(category => category.isActive)
+    .filter((category, index, self) => 
+      index === self.findIndex(c => c.name === category.name)
+    );
+
+  // Debug: Log categories to see what's being fetched
+  useEffect(() => {
+    console.log('=== Category Debug Info ===');
+    console.log('All fetched categories:', allCategories);
+    console.log('Filtered categories:', categories);
+    console.log('Category names:', categories.map(c => c.name));
+    console.log('Active categories:', allCategories.filter(c => c.isActive).map(c => c.name));
+    console.log('Inactive categories:', allCategories.filter(c => !c.isActive).map(c => c.name));
+    console.log('========================');
+  }, [allCategories, categories]);
+
   // Get existing product data for editing
   const existingProduct = useQuery(api.products.getProduct, 
     productId ? { productId: productId as any } : "skip"
@@ -571,18 +593,24 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
               onChange={handleInputChange}
               required
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              disabled={categories.length === 0}
+              key={`category-dropdown-${categories.length}`} // Force re-render when categories change
             >
-              <option value="">Select Category</option>
-              <option value="Footwear">Footwear</option>
-              <option value="Electronics">Electronics</option>
-              <option value="Clothing">Clothing</option>
-              <option value="Books">Books</option>
-              <option value="Home & Garden">Home & Garden</option>
-              <option value="Sports">Sports</option>
-              <option value="Beauty">Beauty</option>
-              <option value="Toys">Toys</option>
-              <option value="Food">Food</option>
+              <option value="">
+                {categories.length === 0 ? "Loading categories..." : "Select Category"}
+              </option>
+              {categories
+                .sort((a, b) => a.name.localeCompare(b.name))
+                .map((category) => (
+                  <option key={category._id} value={category.name}>
+                    {category.name}
+                  </option>
+                ))}
             </select>
+            {/* Debug: Show categories in dropdown */}
+            <div className="text-xs text-gray-500 mt-1">
+              Available categories: {categories.length} (Total fetched: {allCategories.length})
+            </div>
           </div>
 
           <div>
@@ -784,15 +812,483 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
 }
 
 function OrdersView({ orders, selectedOrder, setSelectedOrder }: any) {
-  return <div>Orders view placeholder</div>;
+  const updateOrderStatus = useMutation(api.admin.updateOrderStatus);
+
+  const handleStatusChange = async (orderId: string, newStatus: string) => {
+    try {
+      await updateOrderStatus({ orderId: orderId as any, status: newStatus as any });
+      toast.success('Order status updated successfully');
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update order status');
+    }
+  };
+
+  if (selectedOrder) {
+    const order = orders?.find((o: any) => o._id === selectedOrder);
+    if (!order) return <div>Order not found</div>;
+
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center gap-4">
+          <button
+            onClick={() => setSelectedOrder(null)}
+            className="text-blue-600 hover:text-blue-800 flex items-center gap-2"
+          >
+            ← Back to Orders
+          </button>
+          <h2 className="text-2xl font-bold text-gray-900">Order #{order.orderNumber}</h2>
+        </div>
+
+        <div className="bg-white rounded-lg shadow-md p-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <h3 className="text-lg font-semibold mb-4">Order Details</h3>
+              <div className="space-y-2">
+                <p><span className="font-medium">Order ID:</span> #{order.orderNumber}</p>
+                <p><span className="font-medium">Customer:</span> {order.user?.name || 'Unknown'}</p>
+                <p><span className="font-medium">Email:</span> {order.user?.email || 'Unknown'}</p>
+                <p><span className="font-medium">Total Amount:</span> {formatPrice(order.totalAmount)}</p>
+                <p><span className="font-medium">Order Date:</span> {new Date(order._creationTime).toLocaleDateString()}</p>
+                <p><span className="font-medium">Payment Status:</span> 
+                  <span className={`ml-2 px-2 py-1 text-xs font-medium rounded-full ${
+                    order.paymentStatus === 'paid' ? 'bg-green-100 text-green-800' :
+                    order.paymentStatus === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                    'bg-red-100 text-red-800'
+                  }`}>
+                    {order.paymentStatus}
+                  </span>
+                </p>
+              </div>
+            </div>
+            
+            <div>
+              <h3 className="text-lg font-semibold mb-4">Order Status</h3>
+              <select
+                value={order.orderStatus}
+                onChange={(e) => handleStatusChange(order._id, e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="pending">Pending</option>
+                <option value="confirmed">Confirmed</option>
+                <option value="processing">Processing</option>
+                <option value="shipped">Shipped</option>
+                <option value="delivered">Delivered</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="mt-6">
+            <h3 className="text-lg font-semibold mb-4">Items</h3>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Product</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Price</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Quantity</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total</th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {order.items.map((item: any, index: number) => (
+                    <tr key={index}>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{item.productName}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{formatPrice(item.price)}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{item.quantity}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{formatPrice(item.price * item.quantity)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="mt-6">
+            <h3 className="text-lg font-semibold mb-4">Shipping Address</h3>
+            <div className="bg-gray-50 p-4 rounded-lg">
+              <p className="font-medium">{order.shippingAddress.fullName}</p>
+              <p>{order.shippingAddress.addressLine1}</p>
+              {order.shippingAddress.addressLine2 && <p>{order.shippingAddress.addressLine2}</p>}
+              <p>{order.shippingAddress.city}, {order.shippingAddress.state} {order.shippingAddress.zipCode}</p>
+              <p>{order.shippingAddress.country}</p>
+              <p>Phone: {order.shippingAddress.phone}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <h2 className="text-3xl font-bold text-gray-900">Orders Management</h2>
+      </div>
+
+      <div className="bg-white rounded-lg shadow overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Order ID</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Payment</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {orders?.map((order: any) => (
+                <tr key={order._id}>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">#{order.orderNumber}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{order.user?.name || 'Unknown'}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{formatPrice(order.totalAmount)}</td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <span className={`px-2 py-1 text-xs font-medium rounded-full ${getOrderStatusColor(order.orderStatus)}`}>
+                      {order.orderStatus}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <span className={`px-2 py-1 text-xs font-medium rounded-full ${
+                      order.paymentStatus === 'paid' ? 'bg-green-100 text-green-800' :
+                      order.paymentStatus === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                      'bg-red-100 text-red-800'
+                    }`}>
+                      {order.paymentStatus}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{new Date(order._creationTime).toLocaleDateString()}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                    <button
+                      onClick={() => setSelectedOrder(order._id)}
+                      className="text-blue-600 hover:text-blue-900"
+                    >
+                      View Details
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function CustomersView({ customers }: any) {
-  return <div>Customers view placeholder</div>;
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <h2 className="text-3xl font-bold text-gray-900">Customers Management</h2>
+      </div>
+
+      <div className="bg-white rounded-lg shadow overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Orders</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Spent</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Join Date</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {customers?.map((customer: any) => (
+                <tr key={customer._id}>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <div className="flex items-center">
+                      <div className="h-10 w-10 flex-shrink-0">
+                        <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center">
+                          <span className="text-sm font-medium text-blue-800">
+                            {customer.name?.charAt(0)?.toUpperCase() || 'U'}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="ml-4">
+                        <div className="text-sm font-medium text-gray-900">{customer.name || 'Unknown'}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{customer.email}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{customer.orderCount || 0}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{formatPrice(customer.totalSpent || 0)}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{new Date(customer._creationTime).toLocaleDateString()}</td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <span className="px-2 py-1 text-xs font-medium rounded-full bg-green-100 text-green-800">
+                      Active
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {customers?.length === 0 && (
+        <div className="text-center py-12">
+          <div className="text-gray-400 text-6xl mb-4">👥</div>
+          <h3 className="text-lg font-medium text-gray-900 mb-2">No customers yet</h3>
+          <p className="text-gray-500">Customers will appear here when they sign up and place orders.</p>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function SupportView({ tickets }: any) {
-  return <div>Support view placeholder</div>;
+  const [selectedTicket, setSelectedTicket] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [newMessage, setNewMessage] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+
+  const updateTicketStatus = useMutation(api.support.updateTicketStatus);
+  const addAdminMessage = useMutation(api.support.addMessage);
+
+  const handleStatusUpdate = async (ticketId: string, newStatus: string) => {
+    try {
+      await updateTicketStatus({ ticketId: ticketId as any, status: newStatus as any });
+      toast.success('Ticket status updated successfully');
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update ticket status');
+    }
+  };
+
+  const handleAddMessage = async (ticketId: string) => {
+    if (!newMessage.trim()) return;
+    
+    setIsLoading(true);
+    try {
+      await addAdminMessage({ 
+        ticketId: ticketId as any, 
+        message: newMessage.trim() 
+      });
+      setNewMessage('');
+      toast.success('Message sent successfully');
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to send message');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'open': return 'bg-blue-100 text-blue-800';
+      case 'in_progress': return 'bg-yellow-100 text-yellow-800';
+      case 'resolved': return 'bg-green-100 text-green-800';
+      case 'closed': return 'bg-gray-100 text-gray-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const getPriorityColor = (priority: string) => {
+    switch (priority) {
+      case 'urgent': return 'bg-red-100 text-red-800';
+      case 'high': return 'bg-orange-100 text-orange-800';
+      case 'medium': return 'bg-yellow-100 text-yellow-800';
+      case 'low': return 'bg-green-100 text-green-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const filteredTickets = tickets?.filter((ticket: any) => 
+    statusFilter === 'all' || ticket.status === statusFilter
+  ) || [];
+
+  const selectedTicketData = selectedTicket 
+    ? tickets?.find((t: any) => t._id === selectedTicket)
+    : null;
+
+  if (selectedTicket && selectedTicketData) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center gap-4">
+          <button
+            onClick={() => setSelectedTicket(null)}
+            className="text-blue-600 hover:text-blue-800 flex items-center gap-2"
+          >
+            ← Back to Support Tickets
+          </button>
+          <h2 className="text-2xl font-bold text-gray-900">Ticket #{selectedTicketData._id.slice(-6)}</h2>
+        </div>
+
+        <div className="bg-white rounded-lg shadow-md p-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div>
+              <h3 className="text-lg font-semibold mb-4">Ticket Details</h3>
+              <div className="space-y-2">
+                <p><span className="font-medium">Subject:</span> {selectedTicketData.subject}</p>
+                <p><span className="font-medium">Customer:</span> {selectedTicketData.user?.name || 'Unknown'}</p>
+                <p><span className="font-medium">Email:</span> {selectedTicketData.user?.email || 'Unknown'}</p>
+                <p><span className="font-medium">Created:</span> {new Date(selectedTicketData._creationTime).toLocaleDateString()}</p>
+                <p><span className="font-medium">Priority:</span> 
+                  <span className={`ml-2 px-2 py-1 text-xs font-medium rounded-full ${getPriorityColor(selectedTicketData.priority)}`}>
+                    {selectedTicketData.priority.toUpperCase()}
+                  </span>
+                </p>
+              </div>
+            </div>
+            
+            <div>
+              <h3 className="text-lg font-semibold mb-4">Status Management</h3>
+              <select
+                value={selectedTicketData.status}
+                onChange={(e) => handleStatusUpdate(selectedTicketData._id, e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="open">Open</option>
+                <option value="in_progress">In Progress</option>
+                <option value="resolved">Resolved</option>
+                <option value="closed">Closed</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="border-t pt-6">
+            <h3 className="text-lg font-semibold mb-4">Description</h3>
+            <p className="text-gray-700 bg-gray-50 p-4 rounded-lg">{selectedTicketData.description}</p>
+          </div>
+
+          <div className="border-t pt-6 mt-6">
+            <h3 className="text-lg font-semibold mb-4">Messages</h3>
+            <div className="space-y-4 max-h-96 overflow-y-auto">
+              {selectedTicketData.messages?.map((message: any, index: number) => (
+                <div key={index} className={`p-4 rounded-lg ${
+                  message.isAdmin ? 'bg-blue-50 ml-8' : 'bg-gray-50 mr-8'
+                }`}>
+                  <div className="flex justify-between items-start mb-2">
+                    <span className="font-medium text-sm">
+                      {message.isAdmin ? 'Admin' : selectedTicketData.user?.name || 'Customer'}
+                    </span>
+                    <span className="text-xs text-gray-500">
+                      {new Date(message.timestamp).toLocaleString()}
+                    </span>
+                  </div>
+                  <p className="text-gray-700">{message.message}</p>
+                </div>
+              )) || []}
+            </div>
+            
+            <div className="mt-4">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newMessage}
+                  onChange={(e) => setNewMessage(e.target.value)}
+                  placeholder="Type your reply..."
+                  className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  onKeyPress={(e) => e.key === 'Enter' && handleAddMessage(selectedTicketData._id)}
+                />
+                <button
+                  onClick={() => handleAddMessage(selectedTicketData._id)}
+                  disabled={!newMessage.trim() || isLoading}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
+                >
+                  {isLoading ? 'Sending...' : 'Send'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <h2 className="text-3xl font-bold text-gray-900">Support Management</h2>
+        <div className="flex gap-3">
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="all">All Tickets</option>
+            <option value="open">Open</option>
+            <option value="in_progress">In Progress</option>
+            <option value="resolved">Resolved</option>
+            <option value="closed">Closed</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-lg shadow overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Ticket</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Subject</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Priority</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Created</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {filteredTickets.map((ticket: any) => (
+                <tr key={ticket._id}>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                    #{ticket._id.slice(-6)}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {ticket.user?.name || 'Unknown'}
+                  </td>
+                  <td className="px-6 py-4 text-sm text-gray-900 max-w-xs truncate">
+                    {ticket.subject}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <span className={`px-2 py-1 text-xs font-medium rounded-full ${getPriorityColor(ticket.priority)}`}>
+                      {ticket.priority.toUpperCase()}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <span className={`px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(ticket.status)}`}>
+                      {ticket.status.replace('_', ' ').toUpperCase()}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    {new Date(ticket._creationTime).toLocaleDateString()}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                    <button
+                      onClick={() => setSelectedTicket(ticket._id)}
+                      className="text-blue-600 hover:text-blue-900"
+                    >
+                      View Details
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {filteredTickets.length === 0 && (
+        <div className="text-center py-12">
+          <div className="text-gray-400 text-6xl mb-4">🎧</div>
+          <h3 className="text-lg font-medium text-gray-900 mb-2">No support tickets</h3>
+          <p className="text-gray-500">
+            {statusFilter === 'all' 
+              ? 'No support tickets have been created yet.' 
+              : `No tickets with status "${statusFilter}" found.`
+            }
+          </p>
+        </div>
+      )}
+    </div>
+  );
 }
 
 // Utility functions for status colors

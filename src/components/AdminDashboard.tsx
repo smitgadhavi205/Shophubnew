@@ -374,6 +374,28 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
   const [isLoading, setIsLoading] = useState(false);
   const [imageFiles, setImageFiles] = useState<FileList | null>(null);
 
+  // Fetch categories for the dropdown (using public query to avoid auth issues)
+  const allCategories = useQuery(api.categories.getAllCategoriesPublic) || [];
+  console.log('Categories query result:', allCategories); // Debug line
+  
+  // Filter out duplicate categories and only show active ones
+  const categories = allCategories
+    .filter(category => category.isActive)
+    .filter((category, index, self) => 
+      index === self.findIndex(c => c.name === category.name)
+    );
+
+  // Debug: Log categories to see what's being fetched
+  useEffect(() => {
+    console.log('=== Category Debug Info ===');
+    console.log('All fetched categories:', allCategories);
+    console.log('Filtered categories:', categories);
+    console.log('Category names:', categories.map(c => c.name));
+    console.log('Active categories:', allCategories.filter(c => c.isActive).map(c => c.name));
+    console.log('Inactive categories:', allCategories.filter(c => !c.isActive).map(c => c.name));
+    console.log('========================');
+  }, [allCategories, categories]);
+
   // Get existing product data for editing
   const existingProduct = useQuery(api.products.getProduct, 
     productId ? { productId: productId as any } : "skip"
@@ -565,18 +587,24 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
               onChange={handleInputChange}
               required
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              disabled={categories.length === 0}
+              key={`category-dropdown-${categories.length}`} // Force re-render when categories change
             >
-              <option value="">Select Category</option>
-              <option value="Footwear">Footwear</option>
-              <option value="Electronics">Electronics</option>
-              <option value="Clothing">Clothing</option>
-              <option value="Books">Books</option>
-              <option value="Home & Garden">Home & Garden</option>
-              <option value="Sports">Sports</option>
-              <option value="Beauty">Beauty</option>
-              <option value="Toys">Toys</option>
-              <option value="Food">Food</option>
+              <option value="">
+                {categories.length === 0 ? "Loading categories..." : "Select Category"}
+              </option>
+              {categories
+                .sort((a, b) => a.name.localeCompare(b.name))
+                .map((category) => (
+                  <option key={category._id} value={category.name}>
+                    {category.name}
+                  </option>
+                ))}
             </select>
+            {/* Debug: Show categories in dropdown */}
+            <div className="text-xs text-gray-500 mt-1">
+              Available categories: {categories.length} (Total fetched: {allCategories.length})
+            </div>
           </div>
 
           <div>

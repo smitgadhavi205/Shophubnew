@@ -19,6 +19,40 @@ async function requireAdmin(ctx: any) {
   return userId;
 }
 
+// Get all categories with product counts (public version - no auth required)
+export const getAllCategoriesPublic = query({
+  args: {},
+  handler: async (ctx) => {
+    // Only fetch active categories
+    const categories = await ctx.db.query("categories")
+      .filter((q) => q.eq(q.field("isActive"), true))
+      .order("asc")
+      .collect();
+    
+    // Get product count for each category and image URLs
+    const categoriesWithStats = await Promise.all(
+      categories.map(async (category) => {
+        const products = await ctx.db
+          .query("products")
+          .withIndex("by_category", (q) => q.eq("category", category.name))
+          .collect();
+        
+        const imageUrl = category.image 
+          ? await ctx.storage.getUrl(category.image)
+          : null;
+
+        return {
+          ...category,
+          productCount: products.length,
+          imageUrl,
+        };
+      })
+    );
+
+    return categoriesWithStats;
+  },
+});
+
 // Get all categories with product counts
 export const getAllCategories = query({
   args: {},
@@ -202,6 +236,130 @@ export const generateUploadUrl = mutation({
   },
 });
 
+// Public function to seed default categories (no auth required for initial setup)
+export const seedDefaultCategoriesPublic = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const defaultCategories = [
+      {
+        name: "Grains",
+        description: "Rice, wheat, pulses, and other grain products",
+      },
+      {
+        name: "Masala & Spices",
+        description: "Spices, masala mixes, and seasoning products",
+      },
+      {
+        name: "Oils & Ghee",
+        description: "Cooking oils, ghee, and fat products",
+      },
+      {
+        name: "Snacks & Namkeen",
+        description: "Chips, namkeen, and snack products",
+      },
+      {
+        name: "Beverages",
+        description: "Tea, coffee, juices, and other beverages",
+      },
+      {
+        name: "Home & Cleaning",
+        description: "Cleaning supplies, home care, and household items",
+      },
+      {
+        name: "Dry Fruits",
+        description: "Nuts, dry fruits, and healthy snacks",
+      },
+      {
+        name: "Other",
+        description: "Other grocery and household items",
+      },
+    ];
+
+    let createdCount = 0;
+    
+    for (const categoryData of defaultCategories) {
+      // Check if category already exists
+      const existing = await ctx.db
+        .query("categories")
+        .filter((q) => q.eq(q.field("name"), categoryData.name))
+        .first();
+
+      if (!existing) {
+        await ctx.db.insert("categories", {
+          ...categoryData,
+          isActive: true,
+        });
+        createdCount++;
+      }
+    }
+
+    return `Created ${createdCount} new categories`;
+  },
+});
+
+// Seed default categories
+export const seedDefaultCategories = mutation({
+  args: {},
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+
+    const defaultCategories = [
+      {
+        name: "Grains",
+        description: "Rice, wheat, pulses, and other grain products",
+      },
+      {
+        name: "Masala & Spices",
+        description: "Spices, masala mixes, and seasoning products",
+      },
+      {
+        name: "Oils & Ghee",
+        description: "Cooking oils, ghee, and fat products",
+      },
+      {
+        name: "Snacks & Namkeen",
+        description: "Chips, namkeen, and snack products",
+      },
+      {
+        name: "Beverages",
+        description: "Tea, coffee, juices, and other beverages",
+      },
+      {
+        name: "Home & Cleaning",
+        description: "Cleaning supplies, home care, and household items",
+      },
+      {
+        name: "Dry Fruits",
+        description: "Nuts, dry fruits, and healthy snacks",
+      },
+      {
+        name: "Other",
+        description: "Other grocery and household items",
+      },
+    ];
+
+    let createdCount = 0;
+    
+    for (const categoryData of defaultCategories) {
+      // Check if category already exists
+      const existing = await ctx.db
+        .query("categories")
+        .filter((q) => q.eq(q.field("name"), categoryData.name))
+        .first();
+
+      if (!existing) {
+        await ctx.db.insert("categories", {
+          ...categoryData,
+          isActive: true,
+        });
+        createdCount++;
+      }
+    }
+
+    return `Created ${createdCount} new categories`;
+  },
+});
+
 // Get category statistics
 export const getCategoryStats = query({
   args: {},
@@ -238,76 +396,5 @@ export const getCategoryStats = query({
       .map(([name, count]) => ({ name, productCount: count }));
 
     return stats;
-  },
-});
-
-// Seed default categories
-export const seedDefaultCategories = mutation({
-  args: {},
-  handler: async (ctx) => {
-    await requireAdmin(ctx);
-
-    const defaultCategories = [
-      {
-        name: "Electronics",
-        description: "Smartphones, laptops, tablets, and electronic gadgets",
-      },
-      {
-        name: "Fashion",
-        description: "Clothing, shoes, accessories, and fashion items",
-      },
-      {
-        name: "Furniture & Home",
-        description: "Furniture, home decor, and interior design items",
-      },
-      {
-        name: "Food & Grocery",
-        description: "Food items, beverages, and grocery essentials",
-      },
-      {
-        name: "Health & Personal Care",
-        description: "Healthcare products, beauty, and personal care items",
-      },
-      {
-        name: "Sports & Outdoors",
-        description: "Sports equipment, outdoor gear, and fitness products",
-      },
-      {
-        name: "Books & Stationery",
-        description: "Books, magazines, office supplies, and stationery",
-      },
-      {
-        name: "Toys & Baby Products",
-        description: "Toys, games, baby care, and children's products",
-      },
-      {
-        name: "Automotive",
-        description: "Car accessories, parts, and automotive products",
-      },
-      {
-        name: "Home Essentials & Appliances",
-        description: "Kitchen appliances, home essentials, and household items",
-      },
-    ];
-
-    let createdCount = 0;
-    
-    for (const categoryData of defaultCategories) {
-      // Check if category already exists
-      const existing = await ctx.db
-        .query("categories")
-        .filter((q) => q.eq(q.field("name"), categoryData.name))
-        .first();
-
-      if (!existing) {
-        await ctx.db.insert("categories", {
-          ...categoryData,
-          isActive: true,
-        });
-        createdCount++;
-      }
-    }
-
-    return `Created ${createdCount} new categories`;
   },
 });

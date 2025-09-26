@@ -126,6 +126,36 @@ export function ProductCatalog({ searchTerm: propSearchTerm = "" }: ProductCatal
 
   return (
     <div className="bg-gray-50 min-h-screen">
+      {/* Category Navigation - Flipkart Style (Above Hero Banner) */}
+      <div className="bg-white border-b border-gray-200">
+        <div className="max-w-7xl mx-auto px-4">
+          <div className="flex overflow-x-auto py-3 hide-scrollbar">
+            {[
+              { name: "Grains", icon: "🌾" },
+              { name: "Masala & Spices", icon: "🌶️" },
+              { name: "Oils & Ghee", icon: "🛢️" },
+              { name: "Snacks & Namkeen", icon: "🍿" },
+              { name: "Beverages", icon: "🥤" },
+              { name: "Home & Cleaning", icon: "🏠" },
+              { name: "Dry Fruits", icon: "🥜" },
+              { name: "Other", icon: "📦" }
+            ].map((category, index) => (
+              <button
+                key={index}
+                className="flex flex-col items-center justify-center flex-shrink-0 w-24 md:w-32 py-2 hover:bg-gray-50 rounded-lg transition-colors mx-2"
+                onClick={() => {
+                  setSelectedCategory(category.name === "Other" ? "" : category.name);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              >
+                <span className="text-2xl mb-1">{category.icon}</span>
+                <span className="text-xs md:text-sm text-center text-gray-700 font-medium">{category.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {/* Hero Banner Section - Flipkart Style with Navigation */}
       {heroBanners.length > 0 ? (
         <div className="relative w-full overflow-hidden bg-white">
