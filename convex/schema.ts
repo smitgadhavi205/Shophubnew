@@ -206,6 +206,109 @@ const applicationTables = {
     .index("by_user", ["userId"])
     .index("by_status", ["status"])
     .index("by_assigned", ["assignedTo"]),
+
+  // Hero banners for homepage
+  heroBanners: defineTable({
+    title: v.string(),
+    subtitle: v.string(),
+    description: v.string(),
+    buttonText: v.optional(v.string()),
+    buttonUrl: v.optional(v.string()),
+    linkedProductId: v.optional(v.id("products")), // Add product linking
+    image: v.id("_storage"),
+    isActive: v.boolean(),
+    displayOrder: v.number(),
+  })
+    .index("by_active", ["isActive"])
+    .index("by_order", ["displayOrder"]),
+
+  // Homepage sections managed by admin
+  homepageSections: defineTable({
+    title: v.string(),
+    subtitle: v.optional(v.string()),
+    sectionType: v.union(
+      v.literal("hero_banner"),
+      v.literal("product_grid"),
+      v.literal("category_showcase"),
+      v.literal("brand_showcase"),
+      v.literal("promotional_cards"),
+      v.literal("featured_products"),
+      v.literal("deals_of_day"),
+      v.literal("trending_products"),
+      v.literal("new_arrivals"),
+      v.literal("best_sellers"),
+      v.literal("recommended_for_you"),
+      v.literal("horizontal_scroll")
+    ),
+    displayOrder: v.number(),
+    isActive: v.boolean(),
+    settings: v.object({
+      showViewAll: v.optional(v.boolean()),
+      maxItems: v.optional(v.number()),
+      gridCols: v.optional(v.number()),
+      category: v.optional(v.string()),
+      brand: v.optional(v.string()),
+      model: v.optional(v.string()),
+      models: v.optional(v.array(v.string())),
+      layout: v.optional(v.union(
+        v.literal("grid"),
+        v.literal("horizontal_scroll"),
+        v.literal("large_cards"),
+        v.literal("compact_list")
+      )),
+      backgroundColor: v.optional(v.string()),
+      textColor: v.optional(v.string()),
+      sortBy: v.optional(v.union(
+        v.literal("price_low_high"),
+        v.literal("price_high_low"),
+        v.literal("rating"),
+        v.literal("popularity"),
+        v.literal("newest"),
+        v.literal("random")
+      )),
+      priceRange: v.optional(v.object({
+        min: v.optional(v.number()),
+        max: v.optional(v.number())
+      })),
+      showPriceOnly: v.optional(v.boolean()),
+      showDiscountBadge: v.optional(v.boolean()),
+      showRating: v.optional(v.boolean()),
+    }),
+  })
+    .index("by_active", ["isActive"])
+    .index("by_order", ["displayOrder"]),
+
+  // Admin-selected products for homepage sections
+  homepageProducts: defineTable({
+    sectionId: v.id("homepageSections"),
+    productId: v.id("products"),
+    displayOrder: v.number(),
+    isActive: v.boolean(),
+  })
+    .index("by_section", ["sectionId"])
+    .index("by_section_order", ["sectionId", "displayOrder"]),
+
+  // Promotional cards for homepage
+  promotionalCards: defineTable({
+    sectionId: v.id("homepageSections"),
+    title: v.string(),
+    subtitle: v.optional(v.string()),
+    description: v.optional(v.string()),
+    image: v.id("_storage"),
+    backgroundColor: v.optional(v.string()),
+    textColor: v.optional(v.string()),
+    buttonText: v.optional(v.string()),
+    actionType: v.union(
+      v.literal("product"),
+      v.literal("category"),
+      v.literal("external_url")
+    ),
+    actionValue: v.string(), // product ID, category name, or URL
+    displayOrder: v.number(),
+    isActive: v.boolean(),
+  })
+    .index("by_section", ["sectionId"])
+    .index("by_section_order", ["sectionId", "displayOrder"]),
 };
 
 export default defineSchema({

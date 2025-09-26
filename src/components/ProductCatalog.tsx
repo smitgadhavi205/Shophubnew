@@ -3,6 +3,7 @@ import { useQuery, useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { toast } from "sonner";
 import { ProductDetail } from "./ProductDetail";
+
 import { formatPrice } from "../lib/utils";
 
 interface ProductCatalogProps {
@@ -21,38 +22,46 @@ export function ProductCatalog({ searchTerm: propSearchTerm = "" }: ProductCatal
   // Use prop search term if provided, otherwise use local search term
   const effectiveSearchTerm = propSearchTerm || localSearchTerm;
 
-  // Demo banner data - in real app this would come from database
-  const bannerImages = [
-    {
-      title: "Biggest Deal Of The Year",
-      subtitle: "iPhone 15",
-      price: "From ₹51,999*",
-      description: "Buy Now & Get ₹5000/mo",
-      image: "/api/placeholder/300/200"
-    },
-    {
-      title: "Samsung Galaxy Sale",
-      subtitle: "Galaxy S24 Ultra", 
-      price: "From ₹89,999*",
-      description: "No Cost EMI Available",
-      image: "/api/placeholder/300/200"
-    },
-    {
-      title: "MacBook Pro Offers",
-      subtitle: "MacBook Air M3",
-      price: "From ₹1,14,900*",
-      description: "Student Discount Available", 
-      image: "/api/placeholder/300/200"
+  // Get hero banners from database
+  const heroBanners = useQuery(api.heroBanners.getActiveHeroBanners) || [];
+  const homepageData = useQuery(api.homepage.getHomepageData) || [];
+  
+  // Debug homepage data
+  console.log('Homepage sections loaded:', homepageData?.length || 0);
+  console.log('Homepage sections data:', homepageData);
+
+  // Debug: Check authentication state
+  const loggedInUser = useQuery(api.auth.loggedInUser);
+  console.log('Current user:', loggedInUser);
+
+  // Navigation functions
+  const goToPrevBanner = () => {
+    setCurrentBannerIndex((prev) => 
+      prev === 0 ? heroBanners.length - 1 : prev - 1
+    );
+  };
+
+  const goToNextBanner = () => {
+    setCurrentBannerIndex((prev) => (prev + 1) % heroBanners.length);
+  };
+
+  // Handle banner click - navigate to linked product
+  const handleBannerClick = () => {
+    const currentBanner = heroBanners[currentBannerIndex];
+    if (currentBanner?.linkedProductId) {
+      setSelectedProductId(currentBanner.linkedProductId);
     }
-  ];
+  };
 
   // Auto-rotate banner every 5 seconds
   useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentBannerIndex((prev) => (prev + 1) % bannerImages.length);
-    }, 5000);
-    return () => clearInterval(interval);
-  }, [bannerImages.length]);
+    if (heroBanners.length > 1) {
+      const interval = setInterval(() => {
+        setCurrentBannerIndex((prev) => (prev + 1) % heroBanners.length);
+      }, 5000);
+      return () => clearInterval(interval);
+    }
+  }, [heroBanners.length]);
 
   const categories = useQuery(api.products.getCategories) || [];
   
@@ -79,19 +88,25 @@ export function ProductCatalog({ searchTerm: propSearchTerm = "" }: ProductCatal
   const addToWishlist = useMutation(api.wishlist.addToWishlist);
 
   const handleAddToCart = async (productId: string) => {
+    console.log('Attempting to add product to cart:', productId);
     try {
       await addToCart({ productId: productId as any, quantity: 1 });
       toast.success("Added to cart!");
+      console.log('Successfully added to cart');
     } catch (error: any) {
+      console.error('Add to cart error:', error);
       toast.error(error.message || "Failed to add to cart");
     }
   };
 
   const handleAddToWishlist = async (productId: string) => {
+    console.log('Attempting to add product to wishlist:', productId);
     try {
       await addToWishlist({ productId: productId as any });
       toast.success("Added to wishlist!");
-    } catch (error) {
+      console.log('Successfully added to wishlist');
+    } catch (error: any) {
+      console.error('Add to wishlist error:', error);
       toast.error("Failed to add to wishlist");
     }
   };
@@ -111,62 +126,119 @@ export function ProductCatalog({ searchTerm: propSearchTerm = "" }: ProductCatal
 
   return (
     <div className="bg-gray-50 min-h-screen">
-      {/* Hero Banner Section - Flipkart Style with Carousel */}
-      <div className="bg-gradient-to-r from-purple-600 via-purple-700 to-blue-600 text-white relative overflow-hidden">
-        <div className="max-w-7xl mx-auto px-4 py-8">
-          <div className="flex items-center justify-between relative">
-            <div className="flex-1 z-10">
-              <h2 className="text-2xl font-bold mb-2">{bannerImages[currentBannerIndex].title}</h2>
-              <p className="text-lg mb-4">{bannerImages[currentBannerIndex].subtitle}</p>
-              <p className="text-3xl font-bold mb-2">{bannerImages[currentBannerIndex].price}</p>
-              <p className="text-sm opacity-90 mb-4">{bannerImages[currentBannerIndex].description}</p>
-              <div className="flex gap-2">
-                <span className="bg-white text-purple-600 px-2 py-1 rounded text-xs font-bold">No Cost EMI</span>
-                <span className="bg-white text-purple-600 px-2 py-1 rounded text-xs font-bold">Exchange Offer</span>
-              </div>
-            </div>
-            <div className="hidden md:block relative z-10">
-              <div className="w-64 h-48 bg-gradient-to-br from-blue-400 to-purple-500 rounded-xl flex items-center justify-center">
-                <svg className="w-32 h-32 text-white opacity-80" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M17 2H7C5.9 2 5 2.9 5 4V20C5 21.1 5.9 22 7 22H17C18.1 22 19 21.1 19 20V4C19 2.9 18.1 2 17 2ZM17 18H7V6H17V18Z"/>
-                </svg>
-              </div>
-            </div>
-          </div>
-          
-          {/* Banner Navigation Arrows */}
-          <button 
-            onClick={() => setCurrentBannerIndex((prev) => (prev - 1 + bannerImages.length) % bannerImages.length)}
-            className="absolute left-4 top-1/2 transform -translate-y-1/2 bg-white/20 hover:bg-white/30 text-white p-2 rounded-full transition-colors"
-          >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
-          </button>
-          
-          <button 
-            onClick={() => setCurrentBannerIndex((prev) => (prev + 1) % bannerImages.length)}
-            className="absolute right-4 top-1/2 transform -translate-y-1/2 bg-white/20 hover:bg-white/30 text-white p-2 rounded-full transition-colors"
-          >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-            </svg>
-          </button>
-          
-          {/* Banner Indicators */}
-          <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex gap-2">
-            {bannerImages.map((_, index) => (
+      {/* Hero Banner Section - Flipkart Style with Navigation */}
+      {heroBanners.length > 0 ? (
+        <div className="relative w-full overflow-hidden bg-white">
+          <div className="relative w-full h-[170px] cursor-pointer" onClick={handleBannerClick}>
+            <img
+              src={heroBanners[currentBannerIndex]?.imageUrl ?? ''}
+              alt="Hero Banner"
+              className="w-full h-full object-cover"
+            />
+            
+            {/* Left Arrow */}
+            {heroBanners.length > 1 && (
               <button
-                key={index}
-                onClick={() => setCurrentBannerIndex(index)}
-                className={`w-3 h-3 rounded-full transition-all ${
-                  index === currentBannerIndex ? 'bg-white' : 'bg-white/50 hover:bg-white/70'
-                }`}
-              />
-            ))}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  goToPrevBanner();
+                }}
+                className="absolute left-4 top-1/2 transform -translate-y-1/2 bg-white/80 hover:bg-white text-gray-800 p-3 rounded-full shadow-lg transition-all duration-200 hover:scale-110"
+                aria-label="Previous banner"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+            )}
+            
+            {/* Right Arrow */}
+            {heroBanners.length > 1 && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  goToNextBanner();
+                }}
+                className="absolute right-4 top-1/2 transform -translate-y-1/2 bg-white/80 hover:bg-white text-gray-800 p-3 rounded-full shadow-lg transition-all duration-200 hover:scale-110"
+                aria-label="Next banner"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            )}
+            
+            {/* Banner Indicators - Flipkart Style */}
+            {heroBanners.length > 1 && (
+              <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex gap-2">
+                {heroBanners.map((_, index) => (
+                  <button
+                    key={index}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setCurrentBannerIndex(index);
+                    }}
+                    className={`h-2 rounded-full transition-all duration-300 ${
+                      index === currentBannerIndex 
+                        ? 'bg-white w-8' 
+                        : 'bg-white/50 w-2 hover:bg-white/70'
+                    }`}
+                    aria-label={`Go to banner ${index + 1}`}
+                  />
+                ))}
+              </div>
+            )}
+            
+            {/* Clickable area indicator */}
+            {heroBanners[currentBannerIndex]?.linkedProductId && (
+              <div className="absolute top-4 right-4 bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-medium">
+                Click to view product
+              </div>
+            )}
           </div>
         </div>
-      </div>
+      ) : (
+        // Default banner when no admin banners are available
+        <div className="bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-600 text-white relative overflow-hidden">
+          <div className="max-w-7xl mx-auto px-4 py-8">
+            <div className="text-center">
+              <h2 className="text-3xl font-bold mb-4">Welcome to ShopHub</h2>
+              <p className="text-lg mb-2">Your Premier Shopping Destination</p>
+              <p className="text-sm opacity-90">Discover amazing deals and quality products</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Admin-Managed Homepage Sections */}
+      {homepageData && homepageData.length > 0 ? (
+        homepageData.map((section) => {
+          console.log('Rendering section:', section.title, 'with items:', section.items?.length || 0);
+          console.log('Section settings:', section.settings);
+          console.log('Section data:', section);
+          return (
+            <div key={section._id}>
+              <HomepageSection
+                section={section}
+                onProductClick={setSelectedProductId}
+                onAddToCart={handleAddToCart}
+                onAddToWishlist={handleAddToWishlist}
+              />
+            </div>
+          );
+        })
+      ) : (
+        <div className="max-w-7xl mx-auto px-4 py-6">
+          <div className="text-center py-8 bg-white rounded-lg shadow-sm">
+            <div className="text-gray-400 text-4xl mb-2">🏠</div>
+            <p className="text-gray-600">No homepage sections configured yet.</p>
+            <p className="text-sm text-gray-500 mt-1">Admin can add sections from the dashboard.</p>
+            <div className="mt-4">
+              <p className="text-xs text-gray-400">Debug: homepageData length = {homepageData?.length || 0}</p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Products Section */}
       <div className="max-w-7xl mx-auto px-4 py-6">
@@ -180,13 +252,13 @@ export function ProductCatalog({ searchTerm: propSearchTerm = "" }: ProductCatal
           </div>
         </div>
 
-        {/* Products Grid - Flipkart Style */}
+        {/* Products Grid */}
         {products ? (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
             {products.map((product) => (
               <div key={product._id} className="bg-white rounded-sm shadow-sm overflow-hidden hover:shadow-md transition-shadow border">
                 <div 
-                  className={`aspect-square bg-gray-50 relative cursor-pointer group ${
+                  className={`h-[170px] bg-gray-50 relative cursor-pointer group ${
                     product.inventory === 0 ? 'opacity-75' : ''
                   }`}
                   onClick={() => setSelectedProductId(product._id)}
@@ -268,7 +340,7 @@ export function ProductCatalog({ searchTerm: propSearchTerm = "" }: ProductCatal
                     </div>
                   )}
 
-                  {/* Price Section - Flipkart Style */}
+                  {/* Price Section */}
                   <div className="mb-3">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-lg font-semibold text-gray-900">{formatPrice(product.price)}</span>
@@ -294,7 +366,7 @@ export function ProductCatalog({ searchTerm: propSearchTerm = "" }: ProductCatal
                     )}
                   </div>
 
-                  {/* Add to Cart Button - Flipkart Style */}
+                  {/* Add to Cart Button */}
                   <button
                     onClick={() => handleAddToCart(product._id)}
                     disabled={product.inventory === 0}
@@ -325,6 +397,192 @@ export function ProductCatalog({ searchTerm: propSearchTerm = "" }: ProductCatal
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+// Homepage Section Component
+function HomepageSection({ 
+  section, 
+  onProductClick, 
+  onAddToCart, 
+  onAddToWishlist 
+}: {
+  section: any;
+  onProductClick: (productId: string) => void;
+  onAddToCart: (productId: string) => void;
+  onAddToWishlist: (productId: string) => void;
+}) {
+  // Always show the section, even if it has no items
+  return (
+    <div className="max-w-7xl mx-auto px-4 py-6">
+      {/* Section Header */}
+      <div className="flex justify-between items-center mb-6">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-900">{section.title}</h2>
+          {section.subtitle && (
+            <p className="text-gray-600 mt-1">{section.subtitle}</p>
+          )}
+        </div>
+        {section.settings.showViewAll && (
+          <button className="text-blue-600 hover:text-blue-800 font-medium">
+            View All
+          </button>
+        )}
+      </div>
+
+      {/* Show section even if no items - for debugging */}
+      {(!section.items || section.items.length === 0) ? (
+        <div className="bg-white rounded-lg shadow p-8 text-center">
+          <div className="text-gray-400 text-4xl mb-4">📦</div>
+          <h3 className="text-lg font-medium text-gray-900 mb-2">No products in this section</h3>
+          <p className="text-gray-600 mb-2">Section: "{section.title}"</p>
+          <div className="text-sm text-gray-500">
+            <p>Section Type: {section.sectionType}</p>
+            <p>Active: {section.isActive ? 'Yes' : 'No'}</p>
+            {section.settings.category && <p>Category Filter: {section.settings.category}</p>}
+            {section.settings.brand && <p>Brand Filter: {section.settings.brand}</p>}
+            {section.settings.model && <p>Model Filter: {section.settings.model}</p>}
+            {section.settings.models && section.settings.models.length > 0 && (
+              <p>Models Filter: {section.settings.models.join(', ')}</p>
+            )}
+          </div>
+        </div>
+      ) : (
+        <>          
+          {/* Product Grid - Handle all product-related section types */}
+          {(section.sectionType === 'product_grid' || 
+            section.sectionType === 'category_showcase' ||
+            section.sectionType === 'brand_showcase' ||
+            section.sectionType === 'featured_products' ||
+            section.sectionType === 'deals_of_day' ||
+            section.sectionType === 'trending_products' ||
+            section.sectionType === 'new_arrivals' ||
+            section.sectionType === 'best_sellers' ||
+            section.sectionType === 'recommended_for_you' ||
+            section.sectionType === 'horizontal_scroll') && (
+        <div className={`grid gap-4 ${
+          section.settings.layout === 'horizontal_scroll' 
+            ? 'grid-flow-col auto-cols-max overflow-x-auto pb-4 gap-6' :
+          section.settings.gridCols === 2 ? 'grid-cols-2' :
+          section.settings.gridCols === 3 ? 'grid-cols-3' :
+          section.settings.gridCols === 4 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' :
+          section.settings.gridCols === 5 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5' :
+          section.settings.gridCols === 6 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6' :
+          'grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6'
+        }`}>
+          {section.items.map((product: any) => (
+            <div 
+              key={product._id} 
+              className={`bg-white rounded-sm shadow-sm overflow-hidden hover:shadow-md transition-shadow border ${
+                section.settings.layout === 'horizontal_scroll' ? 'w-48 flex-shrink-0' : ''
+              }`}
+            >
+              <div 
+                className={`h-[170px] bg-gray-50 relative cursor-pointer group ${
+                  product.inventory === 0 ? 'opacity-75' : ''
+                }`}
+                onClick={() => onProductClick(product._id)}
+              >
+                {product.imageUrls && product.imageUrls[0] ? (
+                  <img
+                    src={product.imageUrls[0]}
+                    alt={product.name}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-gray-400">
+                    <svg className="w-16 h-16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                  </div>
+                )}
+                {product.inventory === 0 && (
+                  <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center">
+                    <span className="text-white font-bold text-sm">OUT OF STOCK</span>
+                  </div>
+                )}
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onAddToWishlist(product._id);
+                  }}
+                  className="absolute top-2 right-2 p-1.5 bg-white rounded-full shadow-sm hover:bg-gray-50 opacity-0 group-hover:opacity-100 transition-opacity"
+                >
+                  <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                  </svg>
+                </button>
+                
+                {/* Discount Badge - conditionally show */}
+                {section.settings.showDiscountBadge !== false && product.originalPrice && product.originalPrice > product.price && (
+                  <div className="absolute top-2 left-2 bg-green-600 text-white text-xs font-bold px-2 py-1 rounded">
+                    {Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)}% off
+                  </div>
+                )}
+              </div>
+              
+              <div className="p-3">
+                <h3 
+                  className="font-medium text-gray-900 text-sm mb-1 line-clamp-2 cursor-pointer hover:text-[#2874f0] leading-5"
+                  onClick={() => onProductClick(product._id)}
+                >
+                  {product.name}
+                </h3>
+                <p className="text-xs text-gray-600 mb-2">{product.brand}</p>
+                
+                {/* Price Section - Always show */}
+                <div className="mb-3">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-semibold text-gray-900">{formatPrice(product.price)}</span>
+                    {product.originalPrice && product.originalPrice > product.price && (
+                      <span className="text-xs text-gray-500 line-through">{formatPrice(product.originalPrice)}</span>
+                    )}
+                  </div>
+                  {product.originalPrice && product.originalPrice > product.price && (
+                    <span className="text-xs text-green-600 font-medium">
+                      {Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)}% off
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Promotional Cards */}
+      {section.sectionType === 'promotional_cards' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {section.items.map((card: any) => (
+            <div 
+              key={card._id} 
+              className="relative rounded-lg overflow-hidden cursor-pointer hover:shadow-lg transition-shadow"
+              style={{ backgroundColor: card.backgroundColor || '#6366f1' }}
+            >
+              <img
+                src={card.imageUrl}
+                alt={card.title}
+                className="w-full h-48 object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+              <div className="absolute bottom-4 left-4 right-4 text-white">
+                <h3 className="text-xl font-bold mb-1">{card.title}</h3>
+                {card.subtitle && (
+                  <p className="text-sm opacity-90 mb-2">{card.subtitle}</p>
+                )}
+                {card.buttonText && (
+                  <button className="bg-white text-gray-900 px-4 py-2 rounded font-medium text-sm hover:bg-gray-100 transition-colors">
+                    {card.buttonText}
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+        </>
+      )}
     </div>
   );
 }

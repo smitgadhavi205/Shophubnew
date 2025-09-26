@@ -4,9 +4,11 @@ import { api } from "../../convex/_generated/api";
 import { toast } from "sonner";
 import { CategoryManagement } from "./CategoryManagement";
 import { BulkProductUpload } from "./BulkProductUpload";
+import { HeroBannerManagement } from "./HeroBannerManagement";
+import { HomepageManagement } from "./HomepageManagement";
 import { formatPrice } from "../lib/utils";
 
-type AdminView = 'overview' | 'products' | 'categories' | 'orders' | 'customers' | 'support';
+type AdminView = 'overview' | 'products' | 'categories' | 'orders' | 'customers' | 'support' | 'heroBanners' | 'homepage';
 
 export function AdminDashboard() {
   const [activeView, setActiveView] = useState<AdminView>('overview');
@@ -23,8 +25,10 @@ export function AdminDashboard() {
 
   const navigation = [
     { id: 'overview', name: 'Overview', icon: '📊' },
+    { id: 'homepage', name: 'Homepage', icon: '🏠' },
     { id: 'products', name: 'Products', icon: '📦' },
     { id: 'categories', name: 'Categories', icon: '📁' },
+    { id: 'heroBanners', name: 'Hero Banners', icon: '🖼️' },
     { id: 'orders', name: 'Orders', icon: '🛒' },
     { id: 'customers', name: 'Customers', icon: '👥' },
     { id: 'support', name: 'Support', icon: '🎧' },
@@ -55,6 +59,7 @@ export function AdminDashboard() {
 
       <div className="ml-64 p-8">
         {activeView === 'overview' && <OverviewView analytics={analytics} />}
+        {activeView === 'homepage' && <HomepageManagement />}
         {activeView === 'products' && (
           <ProductsView 
             products={products} 
@@ -67,6 +72,7 @@ export function AdminDashboard() {
           />
         )}
         {activeView === 'categories' && <CategoryManagement />}
+        {activeView === 'heroBanners' && <HeroBannerManagement />}
         {activeView === 'orders' && (
           <OrdersView 
             orders={orders}
@@ -351,13 +357,428 @@ function ProductsView({
   );
 }
 
-// Placeholder components for other views that were in the original file
+// Product Form Component for Add/Edit functionality
 function ProductForm({ productId, onBack }: { productId?: string; onBack: () => void }) {
-  // This would contain the full ProductForm implementation
+  const [formData, setFormData] = useState({
+    name: '',
+    description: '',
+    price: '',
+    originalPrice: '',
+    category: '',
+    brand: '',
+    inventory: '',
+    imageUrls: [''],
+    isActive: true,
+    tags: '',
+    specifications: {
+      weight: '',
+      dimensions: '',
+      color: '',
+      material: ''
+    }
+  });
+  const [isLoading, setIsLoading] = useState(false);
+  const [imageFiles, setImageFiles] = useState<FileList | null>(null);
+
+  // Get existing product data for editing
+  const existingProduct = useQuery(api.products.getProduct, 
+    productId ? { productId: productId as any } : "skip"
+  );
+
+  const addProduct = useMutation(api.admin.createProduct);
+  const updateProduct = useMutation(api.admin.updateProduct);
+  const generateUploadUrl = useMutation(api.admin.generateUploadUrl);
+
+  // Load existing product data when editing
+  useEffect(() => {
+    if (existingProduct) {
+      setFormData({
+        name: existingProduct.name || '',
+        description: existingProduct.description || '',
+        price: existingProduct.price?.toString() || '',
+        originalPrice: existingProduct.originalPrice?.toString() || '',
+        category: existingProduct.category || '',
+        brand: existingProduct.brand || '',
+        inventory: existingProduct.inventory?.toString() || '',
+        imageUrls: existingProduct.imageUrls?.filter(url => url != null) || [''],
+        isActive: existingProduct.isActive ?? true,
+        tags: existingProduct.tags?.join(', ') || '',
+        specifications: {
+          weight: existingProduct.specifications?.weight || '',
+          dimensions: existingProduct.specifications?.dimensions || '',
+          color: existingProduct.specifications?.color || '',
+          material: existingProduct.specifications?.material || ''
+        }
+      });
+    }
+  }, [existingProduct]);
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    const { name, value, type } = e.target;
+    if (name.startsWith('specifications.')) {
+      const specField = name.split('.')[1];
+      setFormData(prev => ({
+        ...prev,
+        specifications: {
+          ...prev.specifications,
+          [specField]: value
+        }
+      }));
+    } else {
+      setFormData(prev => ({
+        ...prev,
+        [name]: type === 'checkbox' ? (e.target as HTMLInputElement).checked : value
+      }));
+    }
+  };
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setImageFiles(e.target.files);
+  };
+
+  const uploadImages = async (): Promise<any[]> => {
+    // If editing and no new files selected, keep existing images
+    if (!imageFiles && productId && existingProduct?.images) {
+      return existingProduct.images;
+    }
+    
+    // If no files selected and creating new product, return empty array
+    if (!imageFiles) return [];
+    
+    const imageIds = [];
+    for (let i = 0; i < Math.min(imageFiles.length, 5); i++) {
+      const file = imageFiles[i];
+      const uploadUrl = await generateUploadUrl();
+      
+      const result = await fetch(uploadUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': file.type },
+        body: file,
+      });
+      
+      if (result.ok) {
+        const { storageId } = await result.json();
+        imageIds.push(storageId);
+      }
+    }
+    
+    return imageIds;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+
+    try {
+      const imageIds = await uploadImages();
+      
+      const productData = {
+        name: formData.name,
+        description: formData.description,
+        price: parseFloat(formData.price),
+        originalPrice: formData.originalPrice ? parseFloat(formData.originalPrice) : undefined,
+        category: formData.category,
+        brand: formData.brand,
+        inventory: parseInt(formData.inventory),
+        images: imageIds as any,
+        isActive: formData.isActive,
+        tags: formData.tags.split(',').map(tag => tag.trim()).filter(tag => tag.length > 0),
+        specifications: formData.specifications
+      };
+
+      if (productId) {
+        // Update existing product
+        await updateProduct({
+          productId: productId as any,
+          ...productData
+        });
+        toast.success('Product updated successfully!');
+      } else {
+        // Add new product
+        await addProduct(productData);
+        toast.success('Product added successfully!');
+      }
+      
+      onBack();
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to save product');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
-    <div className="p-6">
-      <button onClick={onBack} className="mb-4 text-blue-600">← Back to Products</button>
-      <p>Product form would be here (implementation available in original file)</p>
+    <div className="max-w-6xl mx-auto">
+      <div className="mb-6">
+        <button 
+          onClick={onBack} 
+          className="flex items-center text-blue-600 hover:text-blue-800 mb-4"
+        >
+          ← Back to Products
+        </button>
+        <h2 className="text-2xl font-bold text-gray-900">
+          {productId ? 'Edit Product' : 'Add New Product'}
+        </h2>
+        {productId && (
+          <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+            <p className="text-blue-800 text-sm">
+              📝 <strong>Editing Mode:</strong> All fields are pre-filled with current values. Modify only what you need to change.
+            </p>
+          </div>
+        )}
+      </div>
+
+      <form onSubmit={handleSubmit} className="bg-white shadow-lg rounded-lg p-6 space-y-6">
+        {/* Basic Information */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Product Name *
+            </label>
+            <input
+              type="text"
+              name="name"
+              value={formData.name}
+              onChange={handleInputChange}
+              required
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              placeholder="Converse Chuck Taylor All Star"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Brand *
+            </label>
+            <input
+              type="text"
+              name="brand"
+              value={formData.brand}
+              onChange={handleInputChange}
+              required
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              placeholder="Converse"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Category *
+            </label>
+            <select
+              name="category"
+              value={formData.category}
+              onChange={handleInputChange}
+              required
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            >
+              <option value="">Select Category</option>
+              <option value="Footwear">Footwear</option>
+              <option value="Electronics">Electronics</option>
+              <option value="Clothing">Clothing</option>
+              <option value="Books">Books</option>
+              <option value="Home & Garden">Home & Garden</option>
+              <option value="Sports">Sports</option>
+              <option value="Beauty">Beauty</option>
+              <option value="Toys">Toys</option>
+              <option value="Food">Food</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Price *
+            </label>
+            <input
+              type="number"
+              name="price"
+              value={formData.price}
+              onChange={handleInputChange}
+              required
+              min="0"
+              step="0.01"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              placeholder="65"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Original Price
+            </label>
+            <input
+              type="number"
+              name="originalPrice"
+              value={formData.originalPrice}
+              onChange={handleInputChange}
+              min="0"
+              step="0.01"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              placeholder="75"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Stock Quantity *
+            </label>
+            <input
+              type="number"
+              name="inventory"
+              value={formData.inventory}
+              onChange={handleInputChange}
+              required
+              min="0"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              placeholder="120"
+            />
+          </div>
+        </div>
+
+        {/* Description */}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Description *
+          </label>
+          <textarea
+            name="description"
+            value={formData.description}
+            onChange={handleInputChange}
+            required
+            rows={4}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            placeholder="Classic canvas sneakers with timeless design"
+          />
+        </div>
+
+        {/* Product Images */}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Product Images
+          </label>
+          <div className="border-2 border-dashed border-gray-300 rounded-lg p-4">
+            <input
+              type="file"
+              multiple
+              accept="image/*"
+              onChange={handleImageChange}
+              className="w-full"
+            />
+            <p className="text-sm text-gray-500 mt-2">
+              Upload up to 5 images. Current images will be replaced if new files are selected.
+            </p>
+          </div>
+        </div>
+
+        {/* Tags */}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Tags (comma separated)
+          </label>
+          <input
+            type="text"
+            name="tags"
+            value={formData.tags}
+            onChange={handleInputChange}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            placeholder="casual, classic, canvas, lifestyle"
+          />
+        </div>
+
+        {/* Specifications */}
+        <div>
+          <h3 className="text-lg font-medium text-gray-900 mb-4">Product Specifications</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Weight
+              </label>
+              <input
+                type="text"
+                name="specifications.weight"
+                value={formData.specifications.weight}
+                onChange={handleInputChange}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                placeholder="400g"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Dimensions
+              </label>
+              <input
+                type="text"
+                name="specifications.dimensions"
+                value={formData.specifications.dimensions}
+                onChange={handleInputChange}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                placeholder="30cm x 20cm x 12cm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Color
+              </label>
+              <input
+                type="text"
+                name="specifications.color"
+                value={formData.specifications.color}
+                onChange={handleInputChange}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                placeholder="White"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Material
+              </label>
+              <input
+                type="text"
+                name="specifications.material"
+                value={formData.specifications.material}
+                onChange={handleInputChange}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                placeholder="Canvas"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Active Status */}
+        <div>
+          <label className="flex items-center">
+            <input
+              type="checkbox"
+              name="isActive"
+              checked={formData.isActive}
+              onChange={handleInputChange}
+              className="rounded border-gray-300 text-blue-600 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200 focus:ring-opacity-50"
+            />
+            <span className="ml-2 text-sm font-medium text-gray-700">Product is active and visible to customers</span>
+          </label>
+        </div>
+
+        {/* Form Actions */}
+        <div className="flex justify-end gap-4 pt-6 border-t border-gray-200">
+          <button
+            type="button"
+            onClick={onBack}
+            className="px-6 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isLoading ? 'Saving...' : (productId ? 'Update Product' : 'Add Product')}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }
