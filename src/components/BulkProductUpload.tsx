@@ -78,7 +78,22 @@ export function BulkProductUpload({ onBack }: { onBack: () => void }) {
     setStatus("uploading");
     
     try {
-      const result = await bulkUpload({ products: parsedProducts });
+      // Transform products to match the expected format for bulkUpload
+      const transformedProducts = parsedProducts.map(product => ({
+        name: product.name,
+        description: product.description,
+        price: product.price,
+        originalPrice: product.originalPrice,
+        category: product.category,
+        brand: product.brand,
+        inventory: product.inventory,
+        isActive: product.isActive,
+        tags: product.tags,
+        specifications: product.specifications,
+        imageUrls: product.imageUrls || [] // Include image URLs
+      }));
+      
+      const result = await bulkUpload({ products: transformedProducts });
       setResult(result);
       setStatus("success");
       
@@ -198,6 +213,9 @@ export function BulkProductUpload({ onBack }: { onBack: () => void }) {
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Stock
                       </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Images
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
@@ -214,6 +232,9 @@ export function BulkProductUpload({ onBack }: { onBack: () => void }) {
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                           {product.inventory}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          {product.imageUrls && product.imageUrls.length > 0 ? `${product.imageUrls.length} image(s)` : 'None'}
                         </td>
                       </tr>
                     ))}
@@ -310,8 +331,39 @@ export function BulkProductUpload({ onBack }: { onBack: () => void }) {
           <li><strong>originalPrice</strong>: Original price before discount (numeric)</li>
           <li><strong>isActive</strong>: Whether the product is active (true/false)</li>
           <li><strong>tags</strong>: Product tags (semicolon-separated)</li>
+          <li><strong>imageUrls</strong>: Product image URLs (JSON array format, e.g., ["url1", "url2"])</li>
           <li><strong>weight, dimensions, color, material</strong>: Product specifications</li>
         </ul>
+        <p className="text-sm text-blue-700 mt-2">
+          <strong>Note:</strong> For image URLs in CSV, use JSON array format in the imageUrls column.
+        </p>
+      </div>
+      
+      <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+        <h3 className="text-lg font-medium mb-2 text-green-800">JSON Format Example</h3>
+        <pre className="text-sm text-green-700 bg-green-100 p-3 rounded overflow-x-auto">
+{`[
+  {
+    "name": "Sample Product",
+    "price": 29.99,
+    "category": "Electronics",
+    "inventory": 100,
+    "description": "A sample product description",
+    "brand": "Sample Brand",
+    "imageUrls": [
+      "https://example.com/image1.jpg",
+      "https://example.com/image2.jpg"
+    ],
+    "tags": ["tag1", "tag2"],
+    "specifications": {
+      "weight": "1kg",
+      "dimensions": "10x10x10cm",
+      "color": "Red",
+      "material": "Plastic"
+    }
+  }
+]`}
+        </pre>
       </div>
     </div>
   );

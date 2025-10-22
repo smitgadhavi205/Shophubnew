@@ -13,11 +13,14 @@ import type {
   FilterApi,
   FunctionReference,
 } from "convex/server";
+import type * as MobileOTP from "../MobileOTP.js";
 import type * as ResendOTPPasswordReset from "../ResendOTPPasswordReset.js";
 import type * as admin from "../admin.js";
 import type * as auth from "../auth.js";
 import type * as cart from "../cart.js";
 import type * as categories from "../categories.js";
+import type * as emailSubscriptions from "../emailSubscriptions.js";
+import type * as enhancedSupport from "../enhancedSupport.js";
 import type * as files from "../files.js";
 import type * as heroBanners from "../heroBanners.js";
 import type * as homepage from "../homepage.js";
@@ -40,11 +43,14 @@ import type * as wishlist from "../wishlist.js";
  * ```
  */
 declare const fullApi: ApiFromModules<{
+  MobileOTP: typeof MobileOTP;
   ResendOTPPasswordReset: typeof ResendOTPPasswordReset;
   admin: typeof admin;
   auth: typeof auth;
   cart: typeof cart;
   categories: typeof categories;
+  emailSubscriptions: typeof emailSubscriptions;
+  enhancedSupport: typeof enhancedSupport;
   files: typeof files;
   heroBanners: typeof heroBanners;
   homepage: typeof homepage;

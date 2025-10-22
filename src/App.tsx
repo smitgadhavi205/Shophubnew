@@ -3,17 +3,21 @@ import { api } from "../convex/_generated/api";
 import { SignInForm } from "./SignInForm";
 import { SignOutButton } from "./SignOutButton";
 import { Toaster } from "sonner";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { ProductCatalog } from "./components/ProductCatalog";
 import { Cart } from "./components/Cart";
 import { AdminDashboard } from "./components/AdminDashboard_fixed";
 import { UserProfile } from "./components/UserProfile";
 import { OrderHistory } from "./components/OrderHistory";
 import { Wishlist } from "./components/Wishlist";
+import { ResponsiveFooter } from "./components/ResponsiveFooter";
+import { EnhancedSupport } from "./components/EnhancedSupport";
+import { CategoryPage } from "./components/CategoryPage";
 
 export default function App() {
-  const [currentView, setCurrentView] = useState<'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin'>('catalog');
+  const [currentView, setCurrentView] = useState<'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category'>('catalog');
   const [searchTerm, setSearchTerm] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const loggedInUser = useQuery(api.auth.loggedInUser);
   const userProfile = useQuery(api.userProfile.getUserProfile);
   const isUserAdmin = useQuery(api.userProfile.isAdmin);
@@ -21,6 +25,25 @@ export default function App() {
 
   const isAdmin = isUserAdmin === true;
   
+  // Handle navigation to support page from footer and category navigation
+  useEffect(() => {
+    const handleNavigateToSupport = () => {
+      setCurrentView('support');
+    };
+    
+    const handleNavigateToCategory = (event: CustomEvent) => {
+      setSelectedCategory(event.detail);
+      setCurrentView('category');
+    };
+    
+    window.addEventListener('navigateToSupport', handleNavigateToSupport);
+    window.addEventListener('navigateToCategory', handleNavigateToCategory as EventListener);
+    return () => {
+      window.removeEventListener('navigateToSupport', handleNavigateToSupport);
+      window.removeEventListener('navigateToCategory', handleNavigateToCategory as EventListener);
+    };
+  }, []);
+
   return (
     <div className="min-h-screen flex flex-col bg-gray-50">
       {/* Main Header - Flipkart Style */}
@@ -31,7 +54,10 @@ export default function App() {
             <div className="flex items-center gap-6">
               <h1 
                 className="text-white text-xl font-bold cursor-pointer flex items-center gap-2"
-                onClick={() => setCurrentView('catalog')}
+                onClick={() => {
+                  setCurrentView('catalog');
+                  setSelectedCategory(null);
+                }}
               >
                 <svg className="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M12 2L2 7v10c0 5.55 3.84 10 9 11 1.06-.02 2.06-.23 3-.64-.94.41-1.94.62-3 .64-5.16-1-9-5.45-9-11V7l10-5z"/>
@@ -96,6 +122,19 @@ export default function App() {
                         </svg>
                         Orders
                       </button>
+                      <button
+                        onClick={() => setCurrentView('support')}
+                        className="flex items-center gap-3 w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
+                      >
+                        <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z"/>
+                        </svg>
+                        Support
+                      </button>
+                      <div className="border-t border-gray-200 my-1"></div>
+                      <div className="px-4 py-2">
+                        <SignOutButton className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded transition-colors" />
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -128,8 +167,6 @@ export default function App() {
                   </button>
                 )}
               </Authenticated>
-              
-              <SignOutButton />
             </div>
           </div>
 
@@ -159,8 +196,6 @@ export default function App() {
         </div>
       </header>
 
-
-
       <main className="flex-1">
         <Unauthenticated>
           <div className="min-h-[80vh] flex items-center justify-center p-8">
@@ -173,7 +208,7 @@ export default function App() {
             </div>
           </div>
         </Unauthenticated>
-
+        
         <Authenticated>
           {currentView === 'catalog' && <ProductCatalog searchTerm={searchTerm} />}
           {currentView === 'cart' && <Cart />}
@@ -181,11 +216,18 @@ export default function App() {
           {currentView === 'orders' && <OrderHistory />}
           {currentView === 'wishlist' && <Wishlist />}
           {currentView === 'admin' && isAdmin && <AdminDashboard />}
+          {currentView === 'support' && <EnhancedSupport />}
+          {currentView === 'category' && selectedCategory && (
+            <CategoryPage 
+              categoryName={selectedCategory} 
+              onBack={() => setCurrentView('catalog')} 
+            />
+          )}
         </Authenticated>
       </main>
 
+      <ResponsiveFooter />
       <Toaster />
     </div>
   );
 }
-

@@ -63,6 +63,11 @@ export function ProductCatalog({ searchTerm: propSearchTerm = "" }: ProductCatal
     }
   }, [heroBanners.length]);
 
+  // Reset animation when banner index changes
+  useEffect(() => {
+    // This will trigger a re-render of the progress bar, effectively resetting the animation
+  }, [currentBannerIndex]);
+
   const categories = useQuery(api.products.getCategories) || [];
   
   const productsResult = useQuery(api.products.getProducts, {
@@ -124,6 +129,13 @@ export function ProductCatalog({ searchTerm: propSearchTerm = "" }: ProductCatal
     );
   }
 
+  // Function to handle category click - this will navigate to the category page
+  const handleCategoryClick = (categoryName: string) => {
+    // Dispatch a custom event to notify the App component to switch to category view
+    const event = new CustomEvent('navigateToCategory', { detail: categoryName });
+    window.dispatchEvent(event);
+  };
+
   return (
     <div className="bg-gray-50 min-h-screen">
       {/* Category Navigation - Flipkart Style (Above Hero Banner) */}
@@ -144,7 +156,12 @@ export function ProductCatalog({ searchTerm: propSearchTerm = "" }: ProductCatal
                 key={index}
                 className="flex flex-col items-center justify-center flex-shrink-0 w-24 md:w-32 py-2 hover:bg-gray-50 rounded-lg transition-colors mx-2"
                 onClick={() => {
-                  setSelectedCategory(category.name === "Other" ? "" : category.name);
+                  if (category.name === "Other") {
+                    setSelectedCategory("");
+                  } else {
+                    // Navigate to category page
+                    handleCategoryClick(category.name);
+                  }
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
               >
@@ -198,27 +215,34 @@ export function ProductCatalog({ searchTerm: propSearchTerm = "" }: ProductCatal
               </button>
             )}
             
-            {/* Banner Indicators - Flipkart Style */}
+            {/* Banner Indicators - Flipkart Style with Animated Progress Bars */}
             {heroBanners.length > 1 && (
-              <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex gap-2">
+              <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex items-center gap-2">
                 {heroBanners.map((_, index) => (
-                  <button
+                  <div
                     key={index}
                     onClick={(e) => {
                       e.stopPropagation();
                       setCurrentBannerIndex(index);
                     }}
-                    className={`h-2 rounded-full transition-all duration-300 ${
-                      index === currentBannerIndex 
-                        ? 'bg-white w-8' 
-                        : 'bg-white/50 w-2 hover:bg-white/70'
+                    className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer shadow-sm ${
+                      index === currentBannerIndex
+                        ? 'w-12 bg-[#2874f0] relative overflow-hidden'
+                        : 'w-3 bg-white/70'
                     }`}
                     aria-label={`Go to banner ${index + 1}`}
-                  />
+                  >
+                    {index === currentBannerIndex && (
+                      <div 
+                        key={`progress-${index}-${currentBannerIndex}`} 
+                        className="absolute top-0 left-0 h-full bg-white rounded-full w-0 animate-progress"
+                      ></div>
+                    )}
+                  </div>
                 ))}
               </div>
             )}
-            
+
             {/* Clickable area indicator */}
             {heroBanners[currentBannerIndex]?.linkedProductId && (
               <div className="absolute top-4 right-4 bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-medium">

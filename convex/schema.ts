@@ -85,6 +85,9 @@ const applicationTables = {
       productName: v.string(),
       price: v.number(),
       quantity: v.number(),
+      actualPriceAtPurchase: v.optional(v.number()),
+      sellingPriceAtPurchase: v.optional(v.number()),
+      discountPerItem: v.optional(v.number()),
     })),
     totalAmount: v.number(),
     shippingAddress: v.object({
@@ -202,10 +205,117 @@ const applicationTables = {
       timestamp: v.number(),
       isAdmin: v.boolean(),
     })),
+    // New fields for enhanced support system
+    ticketNumber: v.string(), // Unique auto-generated ticket number
+    categoryId: v.optional(v.id("ticketCategories")), // Category reference
+    satisfactionRating: v.optional(v.number()), // 1-5 star rating
+    satisfactionFeedback: v.optional(v.string()), // Optional feedback text
+    createdAt: v.number(), // Ticket creation timestamp
+    updatedAt: v.number(), // Last updated timestamp
+    resolvedAt: v.optional(v.number()), // When ticket was resolved
+    closedAt: v.optional(v.number()), // When ticket was closed
+    slaDeadline: v.optional(v.number()), // SLA deadline timestamp
+    isRead: v.boolean(), // Whether ticket has been read
+    tags: v.array(v.string()), // Tags for categorization
   })
     .index("by_user", ["userId"])
     .index("by_status", ["status"])
-    .index("by_assigned", ["assignedTo"]),
+    .index("by_assigned", ["assignedTo"])
+    .index("by_ticket_number", ["ticketNumber"])
+    .index("by_priority", ["priority"])
+    .index("by_created_at", ["createdAt"]),
+
+  // Ticket categories
+  ticketCategories: defineTable({
+    name: v.string(),
+    description: v.string(),
+    isActive: v.boolean(),
+    slaHours: v.number(), // SLA in hours
+    autoAssignTo: v.optional(v.id("users")), // Auto-assign to specific agent
+  })
+    .index("by_active", ["isActive"]),
+
+  // Ticket attachments
+  ticketAttachments: defineTable({
+    ticketId: v.id("supportTickets"),
+    messageId: v.optional(v.id("ticketMessages")), // Optional link to specific message
+    fileName: v.string(),
+    fileSize: v.number(),
+    fileType: v.string(),
+    storageId: v.id("_storage"), // Reference to stored file
+    uploadedBy: v.id("users"),
+    uploadedAt: v.number(),
+  })
+    .index("by_ticket", ["ticketId"])
+    .index("by_message", ["messageId"]),
+
+  // Ticket messages (separate table for better querying)
+  ticketMessages: defineTable({
+    ticketId: v.id("supportTickets"),
+    senderId: v.id("users"),
+    senderType: v.union(
+      v.literal("customer"),
+      v.literal("agent"),
+      v.literal("system")
+    ),
+    messageText: v.string(),
+    isInternalNote: v.boolean(), // Internal notes only visible to agents
+    createdAt: v.number(),
+    readAt: v.optional(v.number()), // When message was read
+  })
+    .index("by_ticket", ["ticketId"])
+    .index("by_sender", ["senderId"]),
+
+  // Ticket history for audit trail
+  ticketHistory: defineTable({
+    ticketId: v.id("supportTickets"),
+    actionType: v.string(), // status_change, assignment, priority_change, etc.
+    oldValue: v.optional(v.string()),
+    newValue: v.optional(v.string()),
+    changedBy: v.id("users"),
+    changedAt: v.number(),
+    fieldName: v.optional(v.string()), // Which field was changed
+  })
+    .index("by_ticket", ["ticketId"])
+    .index("by_changed_by", ["changedBy"]),
+
+  // User notification preferences
+  userNotificationPreferences: defineTable({
+    userId: v.id("users"),
+    emailNotifications: v.boolean(),
+    smsNotifications: v.boolean(),
+    pushNotifications: v.boolean(),
+    inAppNotifications: v.boolean(),
+  })
+    .index("by_user", ["userId"]),
+
+  // Ticket notifications
+  ticketNotifications: defineTable({
+    userId: v.id("users"),
+    ticketId: v.id("supportTickets"),
+    message: v.string(),
+    isRead: v.boolean(),
+    createdAt: v.number(),
+    notificationType: v.union(
+      v.literal("sla_warning"),
+      v.literal("new_message"),
+      v.literal("status_change"),
+      v.literal("assignment"),
+      v.literal("high_priority")
+    ),
+  })
+    .index("by_user", ["userId"])
+    .index("by_ticket", ["ticketId"])
+    .index("by_read", ["isRead"]),
+
+  // Email subscriptions for newsletter
+  emailSubscriptions: defineTable({
+    email: v.string(),
+    subscribedAt: v.number(),
+    isActive: v.boolean(),
+  })
+    .index("by_email", ["email"])
+    .index("by_active", ["isActive"]),
 
   // Hero banners for homepage
   heroBanners: defineTable({
@@ -218,9 +328,24 @@ const applicationTables = {
     image: v.id("_storage"),
     isActive: v.boolean(),
     displayOrder: v.number(),
+    // Analytics fields
+    views: v.optional(v.number()),
+    clicks: v.optional(v.number()),
+    lastModified: v.optional(v.number()),
   })
     .index("by_active", ["isActive"])
     .index("by_order", ["displayOrder"]),
+
+  // Banner analytics tracking
+  bannerAnalytics: defineTable({
+    bannerId: v.id("heroBanners"),
+    date: v.string(), // YYYY-MM-DD format
+    views: v.number(),
+    clicks: v.number(),
+  })
+    .index("by_banner", ["bannerId"])
+    .index("by_date", ["date"])
+    .index("by_banner_date", ["bannerId", "date"]),
 
   // Homepage sections managed by admin
   homepageSections: defineTable({

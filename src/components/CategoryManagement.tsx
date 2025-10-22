@@ -19,7 +19,7 @@ const getCategoryIcon = (categoryName: string) => {
   return iconMap[categoryName] || "📁"; // Default folder icon if category not found
 };
 
-export function CategoryManagement() {
+export function CategoryManagement({ onBack }: { onBack?: () => void }) {
   const [showAddCategory, setShowAddCategory] = useState(false);
   const [editingCategory, setEditingCategory] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
@@ -47,10 +47,20 @@ export function CategoryManagement() {
 
   return (
     <div className="space-y-6">
+      {/* Back button and header */}
       <div className="flex justify-between items-center">
-        <div>
-          <h2 className="text-3xl font-bold text-gray-900">Category Management</h2>
-          <p className="text-gray-600 mt-1">Manage product categories and their organization</p>
+        <div className="flex items-center gap-4">
+          <button
+            onClick={onBack || (() => window.history.back())}
+            className="flex items-center gap-2 text-blue-600 hover:text-blue-800"
+          >
+            <span>←</span>
+            Back
+          </button>
+          <div>
+            <h2 className="text-3xl font-bold text-gray-900">Category Management</h2>
+            <p className="text-gray-600 mt-1">Manage product categories and their organization</p>
+          </div>
         </div>
         <div className="flex gap-3">
           <SeedCategoriesButton />

@@ -18,7 +18,10 @@ export const loggedInUser = query({
     if (!user) {
       return null;
     }
-    
     return user;
   },
 });
+
+
+
+

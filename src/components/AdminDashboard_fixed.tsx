@@ -6,9 +6,10 @@ import { CategoryManagement } from "./CategoryManagement";
 import { BulkProductUpload } from "./BulkProductUpload";
 import { HeroBannerManagement } from "./HeroBannerManagement";
 import { HomepageManagement } from "./HomepageManagement";
+import { EnhancedHomepageManagement } from "./EnhancedHomepageManagement";
 import { formatPrice } from "../lib/utils";
 
-type AdminView = 'overview' | 'products' | 'categories' | 'orders' | 'customers' | 'support' | 'heroBanners' | 'homepage';
+type AdminView = 'overview' | 'products' | 'categories' | 'orders' | 'customers' | 'support' | 'heroBanners' | 'homepage' | 'enhancedHomepage';
 
 export function AdminDashboard() {
   const [activeView, setActiveView] = useState<AdminView>('overview');
@@ -26,6 +27,7 @@ export function AdminDashboard() {
   const navigation = [
     { id: 'overview', name: 'Overview', icon: '📊' },
     { id: 'homepage', name: 'Homepage', icon: '🏠' },
+    { id: 'enhancedHomepage', name: 'Enhanced Homepage', icon: '✨' },
     { id: 'products', name: 'Products', icon: '📦' },
     { id: 'categories', name: 'Categories', icon: '📁' },
     { id: 'heroBanners', name: 'Hero Banners', icon: '🖼️' },
@@ -60,6 +62,7 @@ export function AdminDashboard() {
       <div className="ml-64 p-8">
         {activeView === 'overview' && <OverviewView analytics={analytics} />}
         {activeView === 'homepage' && <HomepageManagement />}
+        {activeView === 'enhancedHomepage' && <EnhancedHomepageManagement />}
         {activeView === 'products' && (
           <ProductsView 
             products={products} 
@@ -71,7 +74,7 @@ export function AdminDashboard() {
             setShowBulkUpload={setShowBulkUpload}
           />
         )}
-        {activeView === 'categories' && <CategoryManagement />}
+        {activeView === 'categories' && <CategoryManagement onBack={() => setActiveView('products')} />}
         {activeView === 'heroBanners' && <HeroBannerManagement />}
         {activeView === 'orders' && (
           <OrdersView 
@@ -218,15 +221,159 @@ function ProductsView({
   setShowBulkUpload
 }: any) {
   const deleteProduct = useMutation(api.admin.deleteProduct);
+  const updateProduct = useMutation(api.admin.updateProduct);
+  const toggleProductStatus = useMutation(api.admin.toggleProductStatus);
+  const [selectedProducts, setSelectedProducts] = useState<Set<string>>(new Set());
 
   const handleDeleteProduct = async (productId: string, productName: string) => {
     if (window.confirm(`Are you sure you want to delete "${productName}"? This action cannot be undone and will remove the product from all customer carts and wishlists.`)) {
       try {
         await deleteProduct({ productId: productId as any });
         toast.success("Product deleted successfully");
+        // Remove from selected products if it was selected
+        const newSelected = new Set(selectedProducts);
+        newSelected.delete(productId);
+        setSelectedProducts(newSelected);
       } catch (error: any) {
         toast.error(error.message || "Failed to delete product");
       }
+    }
+  };
+
+  const handleSelectProduct = (productId: string) => {
+    const newSelected = new Set(selectedProducts);
+    if (newSelected.has(productId)) {
+      newSelected.delete(productId);
+    } else {
+      newSelected.add(productId);
+    }
+    setSelectedProducts(newSelected);
+  };
+
+  const handleSelectAllProducts = () => {
+    if (selectedProducts.size === products?.length) {
+      setSelectedProducts(new Set());
+    } else {
+      setSelectedProducts(new Set(products?.map((p: any) => p._id) || []));
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedProducts.size === 0) return;
+    
+    if (window.confirm(`Are you sure you want to delete ${selectedProducts.size} product(s)? This action cannot be undone.`)) {
+      try {
+        const productArray = Array.from(selectedProducts);
+        for (const productId of productArray) {
+          await deleteProduct({ productId: productId as any });
+        }
+        toast.success(`${productArray.length} product(s) deleted successfully`);
+        setSelectedProducts(new Set());
+      } catch (error: any) {
+        toast.error(error.message || "Failed to delete products");
+      }
+    }
+  };
+
+  const handleBulkStatusToggle = async () => {
+    if (selectedProducts.size === 0) return;
+    
+    try {
+      const productArray = Array.from(selectedProducts);
+      for (const productId of productArray) {
+        await toggleProductStatus({ productId: productId as any });
+      }
+      toast.success(`Status updated for ${productArray.length} product(s)`);
+      setSelectedProducts(new Set());
+    } catch (error: any) {
+      toast.error(error.message || "Failed to update product status");
+    }
+  };
+
+  const handleExportProducts = () => {
+    if (selectedProducts.size === 0) return;
+    
+    try {
+      // Filter products based on selected IDs
+      const selectedProductsData = products?.filter((product: any) => selectedProducts.has(product._id)) || [];
+      
+      // Prepare data for export
+      const exportData = selectedProductsData.map((product: any) => ({
+        "Product ID": product._id,
+        "Name": product.name,
+        "Brand": product.brand,
+        "Category": product.category,
+        "Price": product.price,
+        "Original Price": product.originalPrice || '',
+        "Inventory": product.inventory,
+        "Status": product.isActive ? 'Active' : 'Inactive',
+        "Rating": product.rating,
+        "Review Count": product.reviewCount,
+        "Purchase Count": product.purchaseCount,
+        "Tags": product.tags?.join(', ') || '',
+        "Created At": new Date(product._creationTime).toLocaleString()
+      }));
+      
+      // Dynamically import xlsx to avoid potential issues
+      import('xlsx').then(XLSX => {
+        // Convert to Excel
+        const worksheet = XLSX.utils.json_to_sheet(exportData);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, 'Products');
+        
+        // Create download link
+        const fileName = `products_export_${new Date().toISOString().slice(0, 10)}.xlsx`;
+        XLSX.writeFile(workbook, fileName);
+        
+        toast.success(`Exported ${selectedProducts.size} product(s) to Excel`);
+      }).catch(error => {
+        console.error('Error importing xlsx library:', error);
+        toast.error('Failed to export products. Please try again.');
+      });
+    } catch (error) {
+      console.error('Error exporting products:', error);
+      toast.error('Failed to export products. Please try again.');
+    }
+  };
+
+  const handleExportAllProducts = () => {
+    try {
+      // Prepare data for export
+      const exportData = products?.map((product: any) => ({
+        "Product ID": product._id,
+        "Name": product.name,
+        "Brand": product.brand,
+        "Category": product.category,
+        "Price": product.price,
+        "Original Price": product.originalPrice || '',
+        "Inventory": product.inventory,
+        "Status": product.isActive ? 'Active' : 'Inactive',
+        "Rating": product.rating,
+        "Review Count": product.reviewCount,
+        "Purchase Count": product.purchaseCount,
+        "Tags": product.tags?.join(', ') || '',
+        "Created At": new Date(product._creationTime).toLocaleString()
+      })) || [];
+      
+      // Dynamically import xlsx to avoid potential issues
+      import('xlsx').then(XLSX => {
+        // Convert to Excel
+        const worksheet = XLSX.utils.json_to_sheet(exportData);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, 'Products');
+        
+        // Create download link
+        const fileName = `all_products_export_${new Date().toISOString().slice(0, 10)}.xlsx`;
+        XLSX.writeFile(workbook, fileName);
+        
+        toast.success(`Exported ${products?.length || 0} product(s) to Excel`);
+      }).catch(error => {
+        console.error('Error importing xlsx library:', error);
+        toast.error('Failed to export products. Please try again.');
+      });
+    } catch (error) {
+      console.error('Error exporting all products:', error);
+      toast.error('Failed to export products. Please try again.');
     }
   };
 
@@ -256,6 +403,13 @@ function ProductsView({
         <h2 className="text-3xl font-bold text-gray-900">Products Management</h2>
         <div className="flex gap-3">
           <button
+            onClick={handleExportAllProducts}
+            className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 flex items-center gap-2"
+          >
+            <span>📊</span>
+            Export All
+          </button>
+          <button
             onClick={() => setShowBulkUpload(true)}
             className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 flex items-center gap-2"
           >
@@ -272,11 +426,53 @@ function ProductsView({
         </div>
       </div>
 
+      {/* Bulk Actions */}
+      {selectedProducts.size > 0 && (
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+          <div className="flex items-center justify-between">
+            <div className="text-blue-800">
+              {selectedProducts.size} product(s) selected
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={handleExportProducts}
+                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 flex items-center gap-2"
+              >
+                <span>📤</span>
+                Export Selected
+              </button>
+              <button
+                onClick={handleBulkStatusToggle}
+                className="bg-yellow-600 text-white px-4 py-2 rounded-lg hover:bg-yellow-700 flex items-center gap-2"
+              >
+                <span>🔄</span>
+                Toggle Status
+              </button>
+              <button
+                onClick={handleBulkDelete}
+                className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 flex items-center gap-2"
+              >
+                <span>🗑️</span>
+                Delete Selected
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="bg-white rounded-lg shadow overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <input
+                    type="checkbox"
+                    checked={selectedProducts.size === products?.length && products?.length > 0}
+                    onChange={handleSelectAllProducts}
+                    className="h-4 w-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                  />
+                </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Product
                 </th>
@@ -299,7 +495,15 @@ function ProductsView({
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {products?.map((product: any) => (
-                <tr key={product._id}>
+                <tr key={product._id} className={selectedProducts.has(product._id) ? 'bg-blue-50' : ''}>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <input
+                      type="checkbox"
+                      checked={selectedProducts.has(product._id)}
+                      onChange={() => handleSelectProduct(product._id)}
+                      className="h-4 w-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                    />
+                  </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex items-center">
                       <div className="h-10 w-10 flex-shrink-0">
@@ -813,6 +1017,7 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
 
 function OrdersView({ orders, selectedOrder, setSelectedOrder }: any) {
   const updateOrderStatus = useMutation(api.admin.updateOrderStatus);
+  const [selectedOrders, setSelectedOrders] = useState<Set<string>>(new Set());
 
   const handleStatusChange = async (orderId: string, newStatus: string) => {
     try {
@@ -820,6 +1025,116 @@ function OrdersView({ orders, selectedOrder, setSelectedOrder }: any) {
       toast.success('Order status updated successfully');
     } catch (error: any) {
       toast.error(error.message || 'Failed to update order status');
+    }
+  };
+
+  const handleSelectOrder = (orderId: string) => {
+    const newSelected = new Set(selectedOrders);
+    if (newSelected.has(orderId)) {
+      newSelected.delete(orderId);
+    } else {
+      newSelected.add(orderId);
+    }
+    setSelectedOrders(newSelected);
+  };
+
+  const handleSelectAllOrders = () => {
+    if (selectedOrders.size === orders?.length) {
+      setSelectedOrders(new Set());
+    } else {
+      setSelectedOrders(new Set(orders?.map((o: any) => o._id) || []));
+    }
+  };
+
+  const handleBulkStatusUpdate = async (newStatus: string) => {
+    if (selectedOrders.size === 0) return;
+    
+    try {
+      const orderArray = Array.from(selectedOrders);
+      for (const orderId of orderArray) {
+        await updateOrderStatus({ orderId: orderId as any, status: newStatus as any });
+      }
+      toast.success(`Status updated for ${orderArray.length} order(s)`);
+      setSelectedOrders(new Set());
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update order status');
+    }
+  };
+
+  const handleExportOrders = () => {
+    if (selectedOrders.size === 0) return;
+    
+    try {
+      // Filter orders based on selected IDs
+      const selectedOrdersData = orders?.filter((order: any) => selectedOrders.has(order._id)) || [];
+      
+      // Prepare data for export
+      const exportData = selectedOrdersData.map((order: any) => ({
+        "Order ID": order.orderNumber,
+        "Customer Name": order.user?.name || 'Unknown',
+        "Customer Email": order.user?.email || 'Unknown',
+        "Total Amount": order.totalAmount,
+        "Order Status": order.orderStatus,
+        "Payment Status": order.paymentStatus,
+        "Items Count": order.items?.length || 0,
+        "Order Date": new Date(order._creationTime).toLocaleString()
+      }));
+      
+      // Dynamically import xlsx to avoid potential issues
+      import('xlsx').then(XLSX => {
+        // Convert to Excel
+        const worksheet = XLSX.utils.json_to_sheet(exportData);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, 'Orders');
+        
+        // Create download link
+        const fileName = `orders_export_${new Date().toISOString().slice(0, 10)}.xlsx`;
+        XLSX.writeFile(workbook, fileName);
+        
+        toast.success(`Exported ${selectedOrders.size} order(s) to Excel`);
+      }).catch(error => {
+        console.error('Error importing xlsx library:', error);
+        toast.error('Failed to export orders. Please try again.');
+      });
+    } catch (error) {
+      console.error('Error exporting orders:', error);
+      toast.error('Failed to export orders. Please try again.');
+    }
+  };
+
+  const handleExportAllOrders = () => {
+    try {
+      // Prepare data for export
+      const exportData = orders?.map((order: any) => ({
+        "Order ID": order.orderNumber,
+        "Customer Name": order.user?.name || 'Unknown',
+        "Customer Email": order.user?.email || 'Unknown',
+        "Total Amount": order.totalAmount,
+        "Order Status": order.orderStatus,
+        "Payment Status": order.paymentStatus,
+        "Items Count": order.items?.length || 0,
+        "Order Date": new Date(order._creationTime).toLocaleString()
+      })) || [];
+      
+      // Dynamically import xlsx to avoid potential issues
+      import('xlsx').then(XLSX => {
+        // Convert to Excel
+        const worksheet = XLSX.utils.json_to_sheet(exportData);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, 'Orders');
+        
+        // Create download link
+        const fileName = `all_orders_export_${new Date().toISOString().slice(0, 10)}.xlsx`;
+        XLSX.writeFile(workbook, fileName);
+        
+        toast.success(`Exported ${orders?.length || 0} order(s) to Excel`);
+      }).catch(error => {
+        console.error('Error importing xlsx library:', error);
+        toast.error('Failed to export orders. Please try again.');
+      });
+    } catch (error) {
+      console.error('Error exporting all orders:', error);
+      toast.error('Failed to export orders. Please try again.');
     }
   };
 
@@ -924,13 +1239,61 @@ function OrdersView({ orders, selectedOrder, setSelectedOrder }: any) {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h2 className="text-3xl font-bold text-gray-900">Orders Management</h2>
+        <button
+          onClick={handleExportAllOrders}
+          className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 flex items-center gap-2"
+        >
+          <span>📊</span>
+          Export All to Excel Orders
+        </button>
       </div>
+
+      {/* Bulk Actions */}
+      {selectedOrders.size > 0 && (
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+          <div className="flex items-center justify-between">
+            <div className="text-blue-800">
+              {selectedOrders.size} order(s) selected
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={handleExportOrders}
+                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 flex items-center gap-2"
+              >
+                <span>📤</span>
+                Export Selected
+              </button>
+              <select
+                onChange={(e) => handleBulkStatusUpdate(e.target.value)}
+                className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                defaultValue=""
+              >
+                <option value="" disabled>Bulk Update Status</option>
+                <option value="pending">Pending</option>
+                <option value="confirmed">Confirmed</option>
+                <option value="processing">Processing</option>
+                <option value="shipped">Shipped</option>
+                <option value="delivered">Delivered</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="bg-white rounded-lg shadow overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <input
+                    type="checkbox"
+                    checked={selectedOrders.size === orders?.length && orders?.length > 0}
+                    onChange={handleSelectAllOrders}
+                    className="h-4 w-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                  />
+                </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Order ID</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
@@ -942,7 +1305,15 @@ function OrdersView({ orders, selectedOrder, setSelectedOrder }: any) {
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {orders?.map((order: any) => (
-                <tr key={order._id}>
+                <tr key={order._id} className={selectedOrders.has(order._id) ? 'bg-blue-50' : ''}>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <input
+                      type="checkbox"
+                      checked={selectedOrders.has(order._id)}
+                      onChange={() => handleSelectOrder(order._id)}
+                      className="h-4 w-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                    />
+                  </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">#{order.orderNumber}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{order.user?.name || 'Unknown'}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{formatPrice(order.totalAmount)}</td>

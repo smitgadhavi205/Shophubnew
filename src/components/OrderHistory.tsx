@@ -42,6 +42,15 @@ export function OrderHistory() {
     setReviewModal({ isOpen: false, productId: "", productName: "", orderId: "" });
   };
 
+  // Function to navigate to support page with pre-filled order
+  const raiseSupportTicket = (orderId: string) => {
+    // In a real app, you would pass the order ID to the support page
+    // For now, we'll just navigate to the support page
+    window.location.hash = '/support';
+    const event = new CustomEvent('navigateToSupport');
+    window.dispatchEvent(event);
+  };
+
   if (orders.length === 0) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-8">
@@ -124,13 +133,26 @@ export function OrderHistory() {
             </div>
             
             <div className="px-6 py-4 bg-gray-50 border-t border-gray-200">
-              <div className="text-sm text-gray-600">
-                <p><strong>Shipping Address:</strong></p>
-                <p>{order.shippingAddress.fullName}</p>
-                <p>{order.shippingAddress.addressLine1}</p>
-                {order.shippingAddress.addressLine2 && <p>{order.shippingAddress.addressLine2}</p>}
-                <p>{order.shippingAddress.city}, {order.shippingAddress.state} {order.shippingAddress.zipCode}</p>
-                <p>{order.shippingAddress.country}</p>
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div className="text-sm text-gray-600">
+                  <p><strong>Shipping Address:</strong></p>
+                  <p>{order.shippingAddress.fullName}</p>
+                  <p>{order.shippingAddress.addressLine1}</p>
+                  {order.shippingAddress.addressLine2 && <p>{order.shippingAddress.addressLine2}</p>}
+                  <p>{order.shippingAddress.city}, {order.shippingAddress.state} {order.shippingAddress.zipCode}</p>
+                  <p>{order.shippingAddress.country}</p>
+                </div>
+                
+                {/* Raise Support Ticket Button */}
+                <button
+                  onClick={() => raiseSupportTicket(order._id)}
+                  className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm font-medium"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z" />
+                  </svg>
+                  Raise Support Ticket
+                </button>
               </div>
             </div>
           </div>

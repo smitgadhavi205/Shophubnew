@@ -439,6 +439,22 @@ export const parseCSVProducts = mutation({
           continue;
         }
 
+        // Parse image URLs if provided
+        let imageUrls = [];
+        if (rowData.imageurls) {
+          try {
+            imageUrls = JSON.parse(rowData.imageurls);
+            if (!Array.isArray(imageUrls)) {
+              imageUrls = [imageUrls];
+            }
+          } catch (e) {
+            // If JSON parsing fails, treat as a single URL
+            imageUrls = [rowData.imageurls];
+          }
+        } else if (rowData.imageurl) {
+          imageUrls = [rowData.imageurl];
+        }
+
         // Build product object
         const product = {
           name: rowData.name,
@@ -456,7 +472,7 @@ export const parseCSVProducts = mutation({
             color: rowData.color || '',
             material: rowData.material || '',
           },
-          images: [], // No images from CSV for now
+          imageUrls, // Store image URLs for processing
         };
 
         products.push(product);
@@ -547,7 +563,7 @@ export const parseJSONProducts = mutation({
             color: item.specifications?.color || item.color || '',
             material: item.specifications?.material || item.material || '',
           },
-          images: [], // No images from JSON for now
+          imageUrls: item.imageUrls || item.imageURLs || item.imageUrl || item.imageurl || [], // Handle various image URL formats
         };
 
         products.push(product);
@@ -586,7 +602,7 @@ export const bulkUploadProducts = mutation({
         color: v.string(),
         material: v.string(),
       }),
-      images: v.array(v.id("_storage")),
+      imageUrls: v.array(v.string()), // Add image URLs to the product schema
     })),
   },
   handler: async (ctx, args) => {
@@ -600,16 +616,76 @@ export const bulkUploadProducts = mutation({
       const product = args.products[i];
       
       try {
+        // Upload images if URLs are provided
+        const imageIds = [];
+        if (product.imageUrls && product.imageUrls.length > 0) {
+          console.log(`Processing ${product.imageUrls.length} images for product: ${product.name}`);
+          
+          for (const imageUrl of product.imageUrls) {
+            try {
+              console.log(`Downloading image from: ${imageUrl}`);
+              
+              // Download image from URL
+              const response = await fetch(imageUrl);
+              if (!response.ok) {
+                throw new Error(`Failed to fetch image from ${imageUrl}, status: ${response.status}`);
+              }
+              
+              const arrayBuffer = await response.arrayBuffer();
+              const contentType = response.headers.get('content-type') || 'image/jpeg';
+              console.log(`Downloaded image with content type: ${contentType}, size: ${arrayBuffer.byteLength} bytes`);
+              
+              // Generate upload URL
+              const uploadUrl = await ctx.storage.generateUploadUrl();
+              console.log(`Generated upload URL for Convex storage`);
+              
+              // Upload to Convex storage
+              const uploadResponse = await fetch(uploadUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': contentType },
+                body: arrayBuffer,
+              });
+              
+              if (uploadResponse.ok) {
+                const { storageId } = await uploadResponse.json();
+                imageIds.push(storageId);
+                console.log(`Successfully uploaded image to Convex storage with ID: ${storageId}`);
+              } else {
+                const errorText = await uploadResponse.text();
+                throw new Error(`Failed to upload image to Convex storage, status: ${uploadResponse.status}, error: ${errorText}`);
+              }
+            } catch (imageError) {
+              console.error(`Error processing image ${imageUrl}:`, imageError);
+              // Continue with other images even if one fails
+              errors.push(`Product '${product.name}': Error processing image ${imageUrl}: ${imageError}`);
+            }
+          }
+        }
+        
+        // Insert product with uploaded image IDs
+        console.log(`Inserting product: ${product.name} with ${imageIds.length} images`);
         await ctx.db.insert("products", {
-          ...product,
+          name: product.name,
+          description: product.description,
+          price: product.price,
+          originalPrice: product.originalPrice,
+          category: product.category,
+          brand: product.brand,
+          images: imageIds, // Use the uploaded image IDs
+          inventory: product.inventory,
+          isActive: product.isActive,
+          tags: product.tags,
+          specifications: product.specifications,
           rating: 0,
           reviewCount: 0,
           purchaseCount: 0,
         });
         successCount++;
+        console.log(`Successfully inserted product: ${product.name}`);
       } catch (error) {
         failedCount++;
         errors.push(`Product '${product.name}': ${error}`);
+        console.error(`Error inserting product '${product.name}':`, error);
       }
     }
 
