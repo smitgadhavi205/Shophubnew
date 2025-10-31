@@ -316,7 +316,10 @@ export default function App() {
         {currentView === 'support' && <EnhancedSupport />}
         
         {currentView === 'category' && selectedCategory && (
-          <CategoryPage categoryName={selectedCategory} />
+          <CategoryPage 
+            categoryName={selectedCategory} 
+            onBack={() => setCurrentView('catalog')} 
+          />
         )}
         
         {currentView === 'search' && (
