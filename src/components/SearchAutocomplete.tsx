@@ -254,10 +254,9 @@ const SearchAutocomplete: React.FC = () => {
       </>
     );
   };
-  
   // Icon components
   const SearchIcon = () => (
-    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
     </svg>
   );
@@ -291,8 +290,8 @@ const SearchAutocomplete: React.FC = () => {
   };
   
   return (
-    <div className="relative w-full max-w-2xl" ref={dropdownRef}>
-      <div className="flex bg-white rounded-sm overflow-hidden shadow-sm">
+    <div className="relative w-full" ref={dropdownRef}>
+      <div className="flex bg-white rounded-sm shadow-sm">
         <input
           ref={inputRef}
           type="text"
@@ -309,10 +308,11 @@ const SearchAutocomplete: React.FC = () => {
               handleSearch(searchTerm);
             }
           }}
-          className="flex-1 px-4 py-2.5 text-sm focus:outline-none"
+          className="flex-1 px-4 py-3 text-sm focus:outline-none rounded-l-sm"
         />
         <button 
-          className="bg-[#2874f0] px-6 py-2.5 text-white hover:bg-blue-600 transition-colors"
+          className="bg-[#2563eb] px-4 py-3 text-white hover:bg-[#1d4ed8] transition-colors rounded-r-sm flex items-center justify-center font-bold"
+          style={{ minWidth: '56px', width: '56px', height: '48px' }}
           onClick={() => handleSearch(searchTerm)}
         >
           <SearchIcon />
@@ -320,10 +320,10 @@ const SearchAutocomplete: React.FC = () => {
       </div>
       
       {isOpen && (
-        <div className="absolute top-full left-0 right-0 mt-1 bg-gray-900 rounded-md shadow-lg z-50 animate-fadeIn">
+        <div className="absolute top-full left-0 right-0 mt-1 bg-white rounded-md shadow-lg border border-gray-200 z-50 animate-fadeIn">
           {isLoading ? (
-            <div className="px-4 py-3 text-white flex items-center">
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+            <div className="px-4 py-3 text-gray-700 flex items-center">
+              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-300 mr-2"></div>
               Loading suggestions...
             </div>
           ) : suggestions.length > 0 ? (
@@ -331,13 +331,13 @@ const SearchAutocomplete: React.FC = () => {
               {suggestions.map((suggestion, index) => (
                 <li
                   key={`${suggestion.type}-${suggestion.text}`}
-                  className={`px-4 py-2 text-white text-sm cursor-pointer flex items-center ${
-                    selectedIndex === index ? 'bg-gray-700' : 'hover:bg-gray-800'
+                  className={`px-4 py-2 text-gray-700 text-sm cursor-pointer flex items-center ${
+                    selectedIndex === index ? 'bg-gray-100' : 'hover:bg-gray-50'
                   }`}
                   onClick={() => handleSuggestionClick(suggestion)}
                   onMouseEnter={() => setSelectedIndex(index)}
                 >
-                  <span className="mr-3 text-gray-300">
+                  <span className="mr-3 text-gray-500">
                     {getIcon(suggestion.icon)}
                   </span>
                   <span>{highlightMatch(suggestion.text)}</span>
@@ -345,7 +345,7 @@ const SearchAutocomplete: React.FC = () => {
               ))}
             </ul>
           ) : (
-            <div className="px-4 py-3 text-white text-sm">
+            <div className="px-4 py-3 text-gray-700 text-sm">
               No suggestions found
             </div>
           )}

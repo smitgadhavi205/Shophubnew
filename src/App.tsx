@@ -278,7 +278,7 @@ export default function App() {
           </div>
           
           {/* Search Bar */}
-          <div className="h-12 flex items-center bg-white rounded-sm px-4 shadow-sm">
+          <div className="h-12 flex items-center bg-[#2874f0] px-4">
             <SearchAutocomplete />
           </div>
         </div>
