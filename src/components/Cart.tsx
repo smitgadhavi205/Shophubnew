@@ -9,6 +9,7 @@ export function Cart() {
   const cartItems = useQuery(api.cart.getCartItems) || [];
   const cartTotal = useQuery(api.cart.getCartTotal);
   const userProfile = useQuery(api.userProfile.getUserProfile);
+  const loggedInUser = useQuery(api.auth.loggedInUser);
   
   const updateQuantity = useMutation(api.cart.updateCartItemQuantity);
   const removeFromCart = useMutation(api.cart.removeFromCart);
@@ -19,7 +20,15 @@ export function Cart() {
   const [paymentMethod, setPaymentMethod] = useState("razorpay");
   const [orderCreated, setOrderCreated] = useState<{orderId: string, orderNumber: string} | null>(null);
 
+  // Check if user is authenticated
+  const isAuthenticated = !!loggedInUser;
+
   const handleQuantityChange = async (itemId: string, newQuantity: number, maxInventory: number) => {
+    if (!isAuthenticated) {
+      toast.error("Please sign in to manage your cart");
+      return;
+    }
+    
     if (newQuantity > maxInventory) {
       toast.error(`Only ${maxInventory} items available in stock`);
       return;
@@ -36,6 +45,11 @@ export function Cart() {
   };
 
   const handleRemoveItem = async (itemId: string) => {
+    if (!isAuthenticated) {
+      toast.error("Please sign in to manage your cart");
+      return;
+    }
+    
     try {
       await removeFromCart({ itemId: itemId as any });
       toast.success("Item removed from cart");
@@ -45,6 +59,11 @@ export function Cart() {
   };
 
   const handleCheckout = async () => {
+    if (!isAuthenticated) {
+      toast.error("Please sign in to place an order");
+      return;
+    }
+    
     if (!selectedAddress) {
       toast.error("Please select a shipping address");
       return;
@@ -124,6 +143,31 @@ export function Cart() {
     console.error("Payment error:", error);
     toast.error("Payment failed. Please try again.");
   };
+
+  // Show a message for unauthenticated users
+  if (!isAuthenticated) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-8">
+        <div className="text-center py-12">
+          <svg className="w-16 h-16 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4m0 0L7 13m0 0l-1.5 6M7 13l-1.5 6m0 0h9m-9 0V19a2 2 0 002 2h7a2 2 0 002-2v-.5" />
+          </svg>
+          <h2 className="text-2xl font-semibold text-gray-900 mb-2">Sign in to view your cart</h2>
+          <p className="text-gray-600 mb-6">Please sign in to manage your cart and place orders.</p>
+          <button
+            onClick={() => {
+              // This would typically trigger the auth modal in the parent component
+              const event = new CustomEvent('openAuthModal', { detail: 'signIn' });
+              window.dispatchEvent(event);
+            }}
+            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
+          >
+            Sign In
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (cartItems.length === 0) {
     return (
@@ -277,7 +321,7 @@ export function Cart() {
                 amount={cartTotal?.total || 0}
                 userInfo={{
                   name: userProfile?.addresses.find((addr: any) => addr.id === selectedAddress)?.fullName || "Customer",
-                  email: userProfile?.email || "customer@example.com",
+                  email: loggedInUser?.email || "customer@example.com",
                   phone: userProfile?.addresses.find((addr: any) => addr.id === selectedAddress)?.phone || "9999999999"
                 }}
                 onSuccess={handlePaymentSuccess}

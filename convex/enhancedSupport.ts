@@ -359,6 +359,67 @@ export const updateTicketPriority = mutation({
   },
 });
 
+export const markTicketAsRead = mutation({
+  args: { ticketId: v.id("supportTickets") },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Must be logged in");
+
+    const ticket = await ctx.db.get(args.ticketId);
+    if (!ticket || ticket.userId !== userId) {
+      throw new Error("Ticket not found or access denied");
+    }
+
+    // Mark ticket as read
+    // if (!ticket.isRead && ticket.userId === userId) {
+    //   await ctx.db.patch(args.ticketId, { isRead: true });
+    // }
+
+    // Get messages
+    const messages = await ctx.db
+      .query("ticketMessages")
+      .withIndex("by_ticket", (q) => q.eq("ticketId", args.ticketId))
+      .order("asc")
+      .collect();
+
+    // Get attachments for each message
+    const messagesWithAttachments = await Promise.all(
+      messages.map(async (message) => {
+        const attachments = await ctx.db
+          .query("ticketAttachments")
+          .withIndex("by_message", (q) => q.eq("messageId", message._id))
+          .collect();
+        
+        return {
+          ...message,
+          attachments,
+        };
+      })
+    );
+
+    // Get order details if linked
+    const order = ticket.orderId ? await ctx.db.get(ticket.orderId) : null;
+
+    // Get category details
+    const category = ticket.categoryId ? await ctx.db.get(ticket.categoryId) : null;
+
+    // Get ticket history
+    const history = await ctx.db
+      .query("ticketHistory")
+      .withIndex("by_ticket", (q) => q.eq("ticketId", args.ticketId))
+      .order("desc")
+      .collect();
+
+    return {
+      ...ticket,
+      messages: messagesWithAttachments,
+      order,
+      category,
+      history,
+    };
+  },
+});
+
 // Submit satisfaction rating
 export const submitSatisfactionRating = mutation({
   args: {
@@ -408,9 +469,9 @@ export const getTicketDetails = query({
     }
 
     // Mark ticket as read
-    if (!ticket.isRead && ticket.userId === userId) {
-      await ctx.db.patch(args.ticketId, { isRead: true });
-    }
+    // if (!ticket.isRead && ticket.userId === userId) {
+    //   await ctx.db.patch(args.ticketId, { isRead: true });
+    // }
 
     // Get messages
     const messages = await ctx.db

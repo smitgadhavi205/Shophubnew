@@ -36,7 +36,6 @@ export const subscribeEmail = mutation({
     return subscriptionId;
   },
 });
-
 // Get all active email subscriptions (for admin use)
 export const getActiveSubscriptions = query({
   handler: async (ctx) => {

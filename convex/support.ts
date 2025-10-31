@@ -51,6 +51,12 @@ export const createTicket = mutation({
       description: args.description,
       status: "open",
       priority: args.priority,
+      // Add missing required fields
+      tags: [],
+      ticketNumber: `TICKET-${Date.now()}`,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      isRead: false,
       messages: [
         {
           senderId: userId,

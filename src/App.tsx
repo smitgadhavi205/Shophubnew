@@ -1,6 +1,5 @@
 import { Authenticated, Unauthenticated, useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
-import { SignInForm } from "./SignInForm";
 import { SignOutButton } from "./SignOutButton";
 import { Toaster } from "sonner";
 import { useState, useEffect } from "react";
@@ -13,11 +12,47 @@ import { Wishlist } from "./components/Wishlist";
 import { ResponsiveFooter } from "./components/ResponsiveFooter";
 import { EnhancedSupport } from "./components/EnhancedSupport";
 import { CategoryPage } from "./components/CategoryPage";
+import SearchAutocomplete from "./components/SearchAutocomplete";
+import { SearchResults } from "./components/SearchResults";
+import { AuthModal } from "./components/AuthModal";
+import React from "react";
+
+// Create a context for navigation
+export const NavigationContext = React.createContext<{
+  currentView: 'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search';
+  setCurrentView: React.Dispatch<React.SetStateAction<'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search'>>;
+  setSearchTerm: React.Dispatch<React.SetStateAction<string>>;
+  setSelectedCategory: React.Dispatch<React.SetStateAction<string | null>>;
+  setSearchQuery: React.Dispatch<React.SetStateAction<string>>;
+} | null>(null);
+
+// Custom hook for navigation
+export const useNavigate = () => {
+  const context = React.useContext(NavigationContext);
+  if (!context) {
+    throw new Error('useNavigate must be used within a NavigationProvider');
+  }
+  return (view: 'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search', params?: { searchTerm?: string; categoryName?: string; searchQuery?: string }) => {
+    context.setCurrentView(view);
+    if (params?.searchTerm !== undefined) {
+      context.setSearchTerm(params.searchTerm);
+    }
+    if (params?.categoryName !== undefined) {
+      context.setSelectedCategory(params.categoryName);
+    }
+    if (params?.searchQuery !== undefined) {
+      context.setSearchQuery(params.searchQuery);
+    }
+  };
+};
 
 export default function App() {
-  const [currentView, setCurrentView] = useState<'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category'>('catalog');
+  const [currentView, setCurrentView] = useState<'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search'>('catalog');
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authModalView, setAuthModalView] = useState<'signIn' | 'signUp'>('signIn');
   const loggedInUser = useQuery(api.auth.loggedInUser);
   const userProfile = useQuery(api.userProfile.getUserProfile);
   const isUserAdmin = useQuery(api.userProfile.isAdmin);
@@ -36,15 +71,25 @@ export default function App() {
       setCurrentView('category');
     };
     
+    // Handle opening auth modal from child components
+    const handleOpenAuthModal = (event: CustomEvent) => {
+      const view = event.detail || 'signIn';
+      setAuthModalView(view);
+      setIsAuthModalOpen(true);
+    };
+    
     window.addEventListener('navigateToSupport', handleNavigateToSupport);
     window.addEventListener('navigateToCategory', handleNavigateToCategory as EventListener);
+    window.addEventListener('openAuthModal', handleOpenAuthModal as EventListener);
     return () => {
       window.removeEventListener('navigateToSupport', handleNavigateToSupport);
       window.removeEventListener('navigateToCategory', handleNavigateToCategory as EventListener);
+      window.removeEventListener('openAuthModal', handleOpenAuthModal as EventListener);
     };
   }, []);
 
   return (
+    <NavigationContext.Provider value={{ currentView, setCurrentView, setSearchTerm, setSelectedCategory, setSearchQuery }}>
     <div className="min-h-screen flex flex-col bg-gray-50">
       {/* Main Header - Flipkart Style */}
       <header className="sticky top-0 z-50 bg-[#2874f0] shadow-lg">
@@ -69,7 +114,7 @@ export default function App() {
 
             <div className="flex items-center gap-6">
               <Authenticated>
-                {/* Login Button Style */}
+                {/* User Profile Button */}
                 <button
                   onClick={() => setCurrentView('profile')}
                   className="flex items-center gap-1 text-white text-sm font-medium hover:bg-blue-600 px-2 py-1 rounded transition-colors"
@@ -77,7 +122,7 @@ export default function App() {
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                   </svg>
-                  <span>Login</span>
+                  <span>Profile</span>
                   <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
                     <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
                   </svg>
@@ -146,88 +191,134 @@ export default function App() {
                 >
                   <div className="relative">
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4m0 0L7 13m0 0l-1.5 6M7 13l-1.5 6m0 0h9m-9 0V19a2 2 0 002 2h7a2 2 0 002-2v-.5" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
                     </svg>
                     {cartTotal && cartTotal.itemCount > 0 && (
-                      <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center text-[10px]">
+                      <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center">
                         {cartTotal.itemCount}
                       </span>
                     )}
                   </div>
                   <span>Cart</span>
                 </button>
-
-                {/* Become a Seller */}
-                {isAdmin && (
-                  <button
-                    onClick={() => setCurrentView('admin')}
-                    className="text-white text-sm font-medium hover:bg-blue-600 px-2 py-1 rounded transition-colors"
-                  >
-                    Seller Dashboard
-                  </button>
-                )}
               </Authenticated>
+              
+              <Unauthenticated>
+                {/* For unauthenticated users, show simplified header with login option */}
+                <div className="flex items-center gap-4">
+                  {/* Cart button that prompts login */}
+                  <button
+                    onClick={() => {
+                      setAuthModalView('signIn');
+                      setIsAuthModalOpen(true);
+                    }}
+                    className="flex items-center gap-2 text-white text-sm font-medium hover:bg-blue-600 px-2 py-1 rounded transition-colors"
+                  >
+                    <div className="relative">
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                      </svg>
+                      {cartTotal && cartTotal.itemCount > 0 && (
+                        <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center">
+                          {cartTotal.itemCount}
+                        </span>
+                      )}
+                    </div>
+                    <span>Cart</span>
+                  </button>
+                  
+                  {/* Support button that prompts login */}
+                  <button
+                    onClick={() => {
+                      setAuthModalView('signIn');
+                      setIsAuthModalOpen(true);
+                    }}
+                    className="flex items-center gap-1 text-white text-sm font-medium hover:bg-blue-600 px-2 py-1 rounded transition-colors"
+                  >
+                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z"/>
+                    </svg>
+                    <span>Support</span>
+                  </button>
+                  
+                  {/* Sign In/Sign Up buttons */}
+                  <button
+                    onClick={() => {
+                      setAuthModalView('signIn');
+                      setIsAuthModalOpen(true);
+                    }}
+                    className="text-white text-sm font-medium hover:bg-blue-600 px-3 py-1 rounded transition-colors"
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    onClick={() => {
+                      setAuthModalView('signUp');
+                      setIsAuthModalOpen(true);
+                    }}
+                    className="bg-white text-blue-600 text-sm font-medium px-3 py-1 rounded transition-colors hover:bg-gray-100"
+                  >
+                    Sign Up
+                  </button>
+                </div>
+              </Unauthenticated>
             </div>
           </div>
-
-          {/* Search Bar Section */}
-          <Authenticated>
-            <div className="pb-3">
-              <div className="flex items-center gap-4">
-                <div className="flex-1 relative">
-                  <div className="flex bg-white rounded-sm overflow-hidden shadow-sm">
-                    <input
-                      type="text"
-                      placeholder="Search for products, brands and more"
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="flex-1 px-4 py-2.5 text-sm focus:outline-none"
-                    />
-                    <button className="bg-[#2874f0] px-6 py-2.5 text-white hover:bg-blue-600 transition-colors">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </Authenticated>
+          
+          {/* Search Bar */}
+          <div className="h-12 flex items-center bg-white rounded-sm px-4 shadow-sm">
+            <SearchAutocomplete />
+          </div>
         </div>
       </header>
-
-      <main className="flex-1">
-        <Unauthenticated>
-          <div className="min-h-[80vh] flex items-center justify-center p-8">
-            <div className="w-full max-w-md mx-auto">
-              <div className="text-center mb-8">
-                <h1 className="text-4xl font-bold text-gray-900 mb-4">Welcome to ShopHub</h1>
-                <p className="text-xl text-gray-600">Your one-stop e-commerce destination</p>
-              </div>
-              <SignInForm />
-            </div>
-          </div>
-        </Unauthenticated>
+      
+      {/* Main Content */}
+      <main className="flex-grow">
+        {currentView === 'catalog' && (
+          <ProductCatalog searchTerm={searchQuery} />
+        )}
         
-        <Authenticated>
-          {currentView === 'catalog' && <ProductCatalog searchTerm={searchTerm} />}
-          {currentView === 'cart' && <Cart />}
-          {currentView === 'profile' && <UserProfile />}
-          {currentView === 'orders' && <OrderHistory />}
-          {currentView === 'wishlist' && <Wishlist />}
-          {currentView === 'admin' && isAdmin && <AdminDashboard />}
-          {currentView === 'support' && <EnhancedSupport />}
-          {currentView === 'category' && selectedCategory && (
-            <CategoryPage 
-              categoryName={selectedCategory} 
-              onBack={() => setCurrentView('catalog')} 
-            />
-          )}
-        </Authenticated>
+        {currentView === 'cart' && <Cart />}
+        
+        {currentView === 'profile' && <UserProfile />}
+        
+        {currentView === 'orders' && <OrderHistory />}
+        
+        {currentView === 'wishlist' && <Wishlist />}
+        
+        {currentView === 'admin' && isAdmin && <AdminDashboard />}
+        
+        {currentView === 'support' && <EnhancedSupport />}
+        
+        {currentView === 'category' && selectedCategory && (
+          <CategoryPage categoryName={selectedCategory} />
+        )}
+        
+        {currentView === 'search' && (
+          <SearchResults searchTerm={searchQuery} />
+        )}
       </main>
-
-      <ResponsiveFooter />
-      <Toaster />
+      
+      {/* Footer */}
+      <footer className="mt-auto">
+        <ResponsiveFooter />
+      </footer>
+      
+      <Toaster position="top-right" />
+      <AuthModal 
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        initialView={authModalView}
+        onAuthSuccess={() => {
+          setIsAuthModalOpen(false);
+          // Refresh the current view if needed
+          if (currentView === 'cart' || currentView === 'support') {
+            // Force a refresh of the current view
+            setCurrentView(currentView);
+          }
+        }}
+      />
     </div>
+    </NavigationContext.Provider>
   );
 }

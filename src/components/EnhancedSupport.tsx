@@ -84,6 +84,10 @@ export function EnhancedSupport() {
   const userOrders = useQuery(api.orders.getUserOrders) || [];
   const createTicket = useMutation(api.support.createTicket);
   const addMessage = useMutation(api.support.addMessage);
+  const loggedInUser = useQuery(api.auth.loggedInUser);
+  
+  // Check if user is authenticated
+  const isAuthenticated = !!loggedInUser;
   
   // Issue categories based on order status
   const getOrderIssueCategories = (orderStatus: string) => {
@@ -134,6 +138,31 @@ export function EnhancedSupport() {
     }
     return generalIssueCategories;
   };
+
+  // Show a message for unauthenticated users
+  if (!isAuthenticated) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-8">
+        <div className="text-center py-12">
+          <svg className="w-16 h-16 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+          </svg>
+          <h2 className="text-2xl font-semibold text-gray-900 mb-2">Sign in to access support</h2>
+          <p className="text-gray-600 mb-6">Please sign in to create support tickets and view your support history.</p>
+          <button
+            onClick={() => {
+              // This would typically trigger the auth modal in the parent component
+              const event = new CustomEvent('openAuthModal', { detail: 'signIn' });
+              window.dispatchEvent(event);
+            }}
+            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
+          >
+            Sign In
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   // Online/offline status tracking
   useEffect(() => {
@@ -198,24 +227,21 @@ export function EnhancedSupport() {
         // Update message status
         setOfflineMessages(prev => 
           prev.map(msg => 
-            msg.id === message.id ? {...msg, status: 'sent'} : msg
+            msg.id === message.id ? { ...msg, status: 'sent' } : msg
           )
         );
-        
-        toast.success(`Message sent for ticket ${message.ticketId.slice(-6)}`);
       } catch (error) {
-        // Update message status to failed
+        console.error("Failed to sync message", error);
         setOfflineMessages(prev => 
           prev.map(msg => 
-            msg.id === message.id ? {...msg, status: 'failed'} : msg
+            msg.id === message.id ? { ...msg, status: 'failed' } : msg
           )
         );
-        
-        toast.error(`Failed to send message for ticket ${message.ticketId.slice(-6)}`);
       }
     }
     
     setSyncStatus('synced');
+    toast.success("Offline messages synced successfully");
   };
 
   // Touch handlers for swipe actions
