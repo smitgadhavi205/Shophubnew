@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { ProductDetail } from "./ProductDetail";
 import { formatPrice } from "../lib/utils";
 import { NavigationContext } from "../App";
+import { RecentlyViewedProducts } from "./RecentlyViewedProducts";
 
 interface SearchResultsProps {
   searchTerm: string;
@@ -1153,20 +1154,13 @@ export function SearchResults({ searchTerm }: SearchResultsProps) {
                               <button
                                 onClick={() => handleAddToCart(product._id)}
                                 disabled={product.inventory === 0}
-                                className={`flex-1 py-2 px-3 text-sm rounded-md ${
+                                className={`w-full py-2 px-3 text-sm rounded-md ${
                                   product.inventory === 0
                                     ? "bg-gray-200 text-gray-500 cursor-not-allowed"
                                     : "bg-blue-600 text-white hover:bg-blue-700"
                                 }`}
                               >
                                 {product.inventory === 0 ? "Out of Stock" : "Add to Cart"}
-                              </button>
-                              
-                              <button
-                                onClick={() => setSelectedProductId(product._id)}
-                                className="py-2 px-3 text-sm border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50"
-                              >
-                                Quick View
                               </button>
                             </div>
                           </div>
@@ -1234,19 +1228,7 @@ export function SearchResults({ searchTerm }: SearchResultsProps) {
       </div>
       
       {/* Recently Viewed Products */}
-      <div className="max-w-7xl mx-auto px-4 py-8">
-        <h2 className="text-xl font-bold text-gray-900 mb-6">Recently Viewed Products</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-          {/* Placeholder for recently viewed products */}
-          {[1, 2, 3, 4, 5, 6].map((index) => (
-            <div key={index} className="bg-white rounded-lg shadow-sm p-4 text-center">
-              <div className="bg-gray-200 border-2 border-dashed rounded-xl w-16 h-16 mx-auto mb-2" />
-              <div className="h-4 bg-gray-200 rounded w-3/4 mx-auto mb-2"></div>
-              <div className="h-3 bg-gray-200 rounded w-1/2 mx-auto"></div>
-            </div>
-          ))}
-        </div>
-      </div>
+      <RecentlyViewedProducts />
       
       {/* Customers who searched this also bought */}
       <div className="max-w-7xl mx-auto px-4 py-8 bg-gray-50">

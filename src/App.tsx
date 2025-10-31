@@ -15,14 +15,16 @@ import { CategoryPage } from "./components/CategoryPage";
 import SearchAutocomplete from "./components/SearchAutocomplete";
 import { SearchResults } from "./components/SearchResults";
 import { AuthModal } from "./components/AuthModal";
+import { ProductDetail } from "./components/ProductDetail";
 import React from "react";
 
 // Create a context for navigation
 export const NavigationContext = React.createContext<{
-  currentView: 'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search';
-  setCurrentView: React.Dispatch<React.SetStateAction<'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search'>>;
+  currentView: 'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product';
+  setCurrentView: React.Dispatch<React.SetStateAction<'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product'>>;
   setSearchTerm: React.Dispatch<React.SetStateAction<string>>;
   setSelectedCategory: React.Dispatch<React.SetStateAction<string | null>>;
+  setSelectedProductId: React.Dispatch<React.SetStateAction<string | null>>;
   setSearchQuery: React.Dispatch<React.SetStateAction<string>>;
 } | null>(null);
 
@@ -32,7 +34,7 @@ export const useNavigate = () => {
   if (!context) {
     throw new Error('useNavigate must be used within a NavigationProvider');
   }
-  return (view: 'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search', params?: { searchTerm?: string; categoryName?: string; searchQuery?: string }) => {
+  return (view: 'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product', params?: { searchTerm?: string; categoryName?: string; searchQuery?: string; productId?: string }) => {
     context.setCurrentView(view);
     if (params?.searchTerm !== undefined) {
       context.setSearchTerm(params.searchTerm);
@@ -43,13 +45,17 @@ export const useNavigate = () => {
     if (params?.searchQuery !== undefined) {
       context.setSearchQuery(params.searchQuery);
     }
+    if (params?.productId !== undefined) {
+      context.setSelectedProductId(params.productId);
+    }
   };
 };
 
 export default function App() {
-  const [currentView, setCurrentView] = useState<'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search'>('catalog');
+  const [currentView, setCurrentView] = useState<'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product'>('catalog');
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalView, setAuthModalView] = useState<'signIn' | 'signUp'>('signIn');
@@ -71,6 +77,11 @@ export default function App() {
       setCurrentView('category');
     };
     
+    const handleNavigateToProduct = (event: CustomEvent) => {
+      setSelectedProductId(event.detail);
+      setCurrentView('product');
+    };
+    
     // Handle opening auth modal from child components
     const handleOpenAuthModal = (event: CustomEvent) => {
       const view = event.detail || 'signIn';
@@ -80,16 +91,18 @@ export default function App() {
     
     window.addEventListener('navigateToSupport', handleNavigateToSupport);
     window.addEventListener('navigateToCategory', handleNavigateToCategory as EventListener);
+    window.addEventListener('navigateToProduct', handleNavigateToProduct as EventListener);
     window.addEventListener('openAuthModal', handleOpenAuthModal as EventListener);
     return () => {
       window.removeEventListener('navigateToSupport', handleNavigateToSupport);
       window.removeEventListener('navigateToCategory', handleNavigateToCategory as EventListener);
+      window.removeEventListener('navigateToProduct', handleNavigateToProduct as EventListener);
       window.removeEventListener('openAuthModal', handleOpenAuthModal as EventListener);
     };
   }, []);
 
   return (
-    <NavigationContext.Provider value={{ currentView, setCurrentView, setSearchTerm, setSelectedCategory, setSearchQuery }}>
+    <NavigationContext.Provider value={{ currentView, setCurrentView, setSearchTerm, setSelectedCategory, setSelectedProductId, setSearchQuery }}>
     <div className="min-h-screen flex flex-col bg-gray-50">
       {/* Main Header - Flipkart Style */}
       <header className="sticky top-0 z-50 bg-[#2874f0] shadow-lg">
@@ -308,6 +321,13 @@ export default function App() {
         
         {currentView === 'search' && (
           <SearchResults searchTerm={searchQuery} />
+        )}
+        
+        {currentView === 'product' && selectedProductId && (
+          <ProductDetail 
+            productId={selectedProductId} 
+            onBack={() => setCurrentView('catalog')} 
+          />
         )}
       </main>
       
