@@ -140,6 +140,18 @@ export default function App() {
                   {/* Dropdown Menu */}
                   <div className="absolute top-full right-0 mt-1 w-48 bg-white rounded-md shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50">
                     <div className="py-1">
+                      {/* Admin Dashboard Link - Only show for admins */}
+                      {isAdmin && (
+                        <button
+                          onClick={() => setCurrentView('admin')}
+                          className="flex items-center gap-3 w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors font-medium"
+                        >
+                          <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                          </svg>
+                          Admin Dashboard
+                        </button>
+                      )}
                       <button
                         onClick={() => setCurrentView('wishlist')}
                         className="flex items-center gap-3 w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
