@@ -144,7 +144,7 @@ export function CategoryPage({ categoryName, onBack }: CategoryPageProps) {
                 key={product._id} 
                 product={product} 
                 onProductClick={setSelectedProductId}
-                imageFit="cover" // Use cover mode for professional cropped look
+                imageFit="contain" // Use contain to match the requirement
                 imagePosition="center" // Focus on center of image
               />
             ))}

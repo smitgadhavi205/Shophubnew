@@ -984,7 +984,7 @@ export function SearchResults({ searchTerm }: SearchResultsProps) {
                       product={product} 
                       onProductClick={setSelectedProductId}
                       highlightKeywords={highlightKeywords}
-                      imageFit="cover" // Use cover mode for professional cropped look
+                      imageFit="contain" // Use contain to match the requirement
                       imagePosition="center" // Focus on center of image
                     />
                   ))}

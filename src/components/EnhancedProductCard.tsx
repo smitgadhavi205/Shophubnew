@@ -13,7 +13,7 @@ interface Product {
   originalPrice?: number;
   rating: number;
   reviewCount: number;
-  imageUrls: string[];
+  imageUrls: (string | null)[];
   inventory: number;
   category: string;
   specifications?: {
@@ -48,7 +48,7 @@ export function EnhancedProductCard({
   product, 
   onProductClick, 
   highlightKeywords,
-  imageFit = 'cover',
+  imageFit = 'contain',
   imagePosition = 'center'
 }: EnhancedProductCardProps) {
   const [isWishlistLoading, setIsWishlistLoading] = useState(false);
@@ -122,11 +122,11 @@ export function EnhancedProductCard({
         style={{ height: '250px' }}
         onClick={handleProductClick}
       >
-        {product.imageUrls && product.imageUrls[0] ? (
+        {product.imageUrls && product.imageUrls[0] && product.imageUrls[0] !== null ? (
           <img
             src={product.imageUrls[0]}
             alt={product.name}
-            className="w-full h-full object-cover"
+            className="w-full h-full object-contain"
             style={{ 
               objectFit: imageFit,
               objectPosition: `${imagePosition} center`

@@ -276,7 +276,7 @@ export function ProductListing({ searchTerm = "", category = "" }: ProductListin
                       key={product._id} 
                       product={product} 
                       onProductClick={setSelectedProductId}
-                      imageFit="cover" // Use cover mode for professional cropped look
+                      imageFit="contain" // Use contain to match the requirement
                       imagePosition="center" // Focus on center of image
                     />
                   ))}
