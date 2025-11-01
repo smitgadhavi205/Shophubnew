@@ -902,7 +902,7 @@ function SectionProductsManager({ sectionId, onBack }: { sectionId: string; onBa
                     <img 
                       src={product.imageUrls[0]} 
                       alt={product.name}
-                      className="w-full h-full object-cover rounded"
+                      className="w-full h-full object-contain rounded"
                     />
                   ) : (
                     <div className="w-full h-full bg-gray-200 rounded flex items-center justify-center">
@@ -951,7 +951,7 @@ function SectionProductsManager({ sectionId, onBack }: { sectionId: string; onBa
                     <img 
                       src={product.imageUrls[0]} 
                       alt={product.name}
-                      className="w-full h-full object-cover rounded"
+                      className="w-full h-full object-contain rounded"
                     />
                   ) : (
                     <div className="w-full h-full bg-gray-200 rounded flex items-center justify-center">

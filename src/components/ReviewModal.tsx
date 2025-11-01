@@ -196,7 +196,7 @@ export function ReviewModal({ isOpen, onClose, productId, productName, orderId }
                       <img
                         src={URL.createObjectURL(image)}
                         alt={`Review image ${index + 1}`}
-                        className="w-full h-20 object-cover rounded-lg"
+                        className="w-full h-20 object-contain"
                       />
                       <button
                         type="button"

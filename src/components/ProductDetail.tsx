@@ -22,6 +22,8 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
   
   const [quantity, setQuantity] = useState(1);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  // Add state for selected size
+  const [selectedSize, setSelectedSize] = useState<string | undefined>(undefined);
 
   // Track recently viewed products
   useEffect(() => {
@@ -34,12 +36,36 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
   const handleAddToCart = async () => {
     if (!product) return;
     
-    if (quantity > product.inventory) {
+    // For clothing products, validate size selection
+    if (product.category === "Clothing" && product.sizeOptions && product.sizeOptions.length > 0) {
+      if (!selectedSize) {
+        toast.error("Please select a size");
+        return;
+      }
+      
+      // Validate that selected size is available
+      const sizeOption = product.sizeOptions.find(option => option.size === selectedSize);
+      if (!sizeOption) {
+        toast.error("Selected size is not available");
+        return;
+      }
+      
+      if (quantity > sizeOption.quantity) {
+        toast.error(`Only ${sizeOption.quantity} items available in selected size`);
+        return;
+      }
+    } else if (quantity > product.inventory) {
       toast.error(`Only ${product.inventory} items available in stock`);
       return;
     }
+    
     try {
-      await addToCart({ productId: productId as any, quantity });
+      await addToCart({ 
+        productId: productId as any, 
+        quantity,
+        // Add size for clothing products
+        size: product.category === "Clothing" ? (selectedSize || undefined) : undefined
+      });
       toast.success("Added to cart!");
     } catch (error: any) {
       toast.error(error.message || "Failed to add to cart");
@@ -143,7 +169,7 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
                       selectedImageIndex === index ? 'border-[#2874f0]' : 'border-gray-200 hover:border-gray-300'
                     }`}
                   >
-                    <img src={url || undefined} alt={`${product.name} ${index + 1}`} className="w-full h-full object-cover" />
+                    <img src={url || ''} alt={`${product.name} ${index + 1}`} className="w-16 h-16 object-contain rounded border" />
                   </button>
                 ))}
               </div>
@@ -239,6 +265,51 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
                 )}
               </div>
 
+              {/* Size Selection for Clothing Products */}
+              {product.category === "Clothing" && product.sizeOptions && product.sizeOptions.length > 0 && (
+                <div className="mb-6">
+                  <div className="flex items-center gap-4 mb-3">
+                    <span className="text-sm font-medium text-gray-700">Select Size:</span>
+                    {selectedSize && (
+                      <span className="text-sm text-gray-600">
+                        Selected: <span className="font-medium">{selectedSize}</span>
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {product.sizeOptions.map((option) => (
+                      <button
+                        key={option.size}
+                        onClick={() => setSelectedSize(option.size)}
+                        disabled={option.quantity === 0}
+                        className={`px-4 py-2 border rounded text-sm font-medium transition-colors ${
+                          selectedSize === option.size
+                            ? 'bg-[#2874f0] text-white border-[#2874f0]'
+                            : option.quantity === 0
+                            ? 'bg-gray-100 text-gray-400 border-gray-300 cursor-not-allowed'
+                            : 'bg-white text-gray-700 border-gray-300 hover:border-[#2874f0] hover:text-[#2874f0]'
+                        }`}
+                      >
+                        {option.size}
+                        {option.quantity === 0 && (
+                          <span className="block text-xs mt-1">Out of Stock</span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                  {selectedSize && (
+                    <div className="mt-2 text-sm text-gray-600">
+                      {(() => {
+                        const sizeOption = product.sizeOptions.find(opt => opt.size === selectedSize);
+                        return sizeOption && sizeOption.quantity > 0 
+                          ? `${sizeOption.quantity} items available in this size`
+                          : 'Selected size is out of stock';
+                      })()}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Quantity Selector */}
               <div className="mb-6">
                 <div className="flex items-center gap-4">
@@ -253,9 +324,25 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
                     </button>
                     <span className="px-4 py-1 border-x border-gray-300 font-medium">{quantity}</span>
                     <button
-                      onClick={() => setQuantity(Math.min(product.inventory, quantity + 1))}
+                      onClick={() => {
+                        // Set max quantity based on product type
+                        let maxQuantity = product.inventory;
+                        if (product.category === "Clothing" && selectedSize && product.sizeOptions) {
+                          const sizeOption = product.sizeOptions.find(option => option.size === selectedSize);
+                          maxQuantity = sizeOption ? sizeOption.quantity : product.inventory;
+                        }
+                        setQuantity(Math.min(maxQuantity, quantity + 1));
+                      }}
                       className="px-3 py-1 hover:bg-gray-100 text-lg font-medium"
-                      disabled={quantity >= product.inventory}
+                      disabled={
+                        product.inventory === 0 ||
+                        (product.category === "Clothing" && selectedSize && product.sizeOptions 
+                          ? (() => {
+                              const sizeOption = product.sizeOptions.find(option => option.size === selectedSize);
+                              return quantity >= (sizeOption ? sizeOption.quantity : product.inventory);
+                            })()
+                          : quantity >= product.inventory)
+                      }
                     >
                       +
                     </button>
@@ -329,7 +416,7 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
                           <div className="flex items-center gap-1 bg-green-600 text-white px-2 py-1 rounded text-xs">
                             <span className="font-semibold">{review.rating}</span>
                             <svg className="w-3 h-3 fill-current" viewBox="0 0 20 20">
-                              <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                              <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
                             </svg>
                           </div>
                           <h4 className="font-semibold text-gray-900 text-sm">{review.title}</h4>
@@ -354,7 +441,7 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
                             key={index}
                             src={url || undefined}
                             alt={`Review image ${index + 1}`}
-                            className="w-16 h-16 object-cover rounded border"
+                            className="w-16 h-16 object-contain rounded border"
                           />
                         ))}
                       </div>

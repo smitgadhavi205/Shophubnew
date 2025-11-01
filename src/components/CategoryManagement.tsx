@@ -171,7 +171,7 @@ export function CategoryManagement({ onBack }: { onBack?: () => void }) {
                       <div className="h-12 w-12 flex-shrink-0">
                         {category.imageUrl ? (
                           <img
-                            className="h-12 w-12 rounded-lg object-cover"
+                            className="h-12 w-12 rounded-lg object-contain"
                             src={category.imageUrl}
                             alt={category.name}
                           />

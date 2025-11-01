@@ -6,6 +6,8 @@ import { ProductDetail } from "./ProductDetail";
 import { formatPrice } from "../lib/utils";
 import { NavigationContext } from "../App";
 import { RecentlyViewedProducts } from "./RecentlyViewedProducts";
+import { ProductCard } from "./ProductCard";
+import { EnhancedProductCard } from "./EnhancedProductCard";
 
 interface SearchResultsProps {
   searchTerm: string;
@@ -14,7 +16,6 @@ interface SearchResultsProps {
 export function SearchResults({ searchTerm }: SearchResultsProps) {
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [localSearchTerm, setLocalSearchTerm] = useState(searchTerm);
-  const [selectedCategory, setSelectedCategory] = useState<string[]>([]);
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
   const [priceRange, setPriceRange] = useState({ min: "", max: "" });
   const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
@@ -61,6 +62,13 @@ export function SearchResults({ searchTerm }: SearchResultsProps) {
     p.specifications?.color ? [p.specifications.color] : []
   ))];
 
+  // Check if any products belong to clothing categories
+  const hasClothingProducts = products.some(product => 
+    product.category.toLowerCase().includes('clothing') || 
+    product.category.toLowerCase().includes('apparel') ||
+    product.category.toLowerCase().includes('footwear')
+  );
+
   // Add to cart and wishlist mutations
   const addToCart = useMutation(api.cart.addToCart);
   const addToWishlist = useMutation(api.wishlist.addToWishlist);
@@ -94,45 +102,35 @@ export function SearchResults({ searchTerm }: SearchResultsProps) {
     }
   };
 
-  // Toggle category filter
-  const toggleCategory = (category: string) => {
-    setSelectedCategory(prev => 
-      prev.includes(category) 
-        ? prev.filter(c => c !== category) 
-        : [...prev, category]
-    );
-  };
-
   // Toggle brand filter
   const toggleBrand = (brand: string) => {
-    setSelectedBrands(prev => 
+    setSelectedBrands((prev: string[]) => 
       prev.includes(brand) 
-        ? prev.filter(b => b !== brand) 
+        ? prev.filter((b: string) => b !== brand) 
         : [...prev, brand]
     );
   };
 
   // Toggle size filter
   const toggleSize = (size: string) => {
-    setSelectedSizes(prev => 
+    setSelectedSizes((prev: string[]) => 
       prev.includes(size) 
-        ? prev.filter(s => s !== size) 
+        ? prev.filter((s: string) => s !== size) 
         : [...prev, size]
     );
   };
 
   // Toggle color filter
   const toggleColor = (color: string) => {
-    setSelectedColors(prev => 
+    setSelectedColors((prev: string[]) => 
       prev.includes(color) 
-        ? prev.filter(c => c !== color) 
+        ? prev.filter((c: string) => c !== color) 
         : [...prev, color]
     );
   };
 
   // Clear all filters
   const clearAllFilters = () => {
-    setSelectedCategory([]);
     setSelectedBrands([]);
     setPriceRange({ min: "", max: "" });
     setSelectedSizes([]);
@@ -143,11 +141,6 @@ export function SearchResults({ searchTerm }: SearchResultsProps) {
 
   // Filter products based on selected filters
   const filteredProducts = products.filter(product => {
-    // Category filter
-    if (selectedCategory.length > 0 && !selectedCategory.includes(product.category)) {
-      return false;
-    }
-
     // Brand filter
     if (selectedBrands.length > 0 && !selectedBrands.includes(product.brand)) {
       return false;
@@ -161,8 +154,8 @@ export function SearchResults({ searchTerm }: SearchResultsProps) {
       return false;
     }
 
-    // Size filter
-    if (selectedSizes.length > 0 && 
+    // Size filter - only apply for clothing categories
+    if (hasClothingProducts && selectedSizes.length > 0 && 
         (!product.specifications?.size || !selectedSizes.includes(product.specifications.size))) {
       return false;
     }
@@ -351,30 +344,6 @@ export function SearchResults({ searchTerm }: SearchResultsProps) {
                 </div>
                 
                 <div className="mt-2 max-h-[70vh] overflow-y-auto pr-2">
-                  {/* Categories Filter */}
-                  <div className="mb-6">
-                    <h3 className="font-medium text-gray-900 mb-3">Categories</h3>
-                    <div className="space-y-2">
-                      {categories.map((category) => (
-                        <div key={category._id} className="flex items-center">
-                          <input
-                            id={`mobile-category-${category._id}`}
-                            type="checkbox"
-                            checked={selectedCategory.includes(category.name)}
-                            onChange={() => toggleCategory(category.name)}
-                            className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                          />
-                          <label 
-                            htmlFor={`mobile-category-${category._id}`} 
-                            className="ml-3 text-sm text-gray-600"
-                          >
-                            {category.name}
-                          </label>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
                   {/* Price Range Filter */}
                   <div className="mb-6">
                     <h3 className="font-medium text-gray-900 mb-3">Price Range</h3>
@@ -399,26 +368,6 @@ export function SearchResults({ searchTerm }: SearchResultsProps) {
                     </div>
                   </div>
 
-                  {/* Size Filter */}
-                  <div className="mb-6">
-                    <h3 className="font-medium text-gray-900 mb-3">Size</h3>
-                    <div className="flex flex-wrap gap-2">
-                      {['S', 'M', 'L', 'XL', 'XXL'].map((size) => (
-                        <button
-                          key={size}
-                          onClick={() => toggleSize(size)}
-                          className={`px-3 py-1.5 text-sm rounded-md border ${
-                            selectedSizes.includes(size)
-                              ? 'bg-blue-600 text-white border-blue-600'
-                              : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
-                          }`}
-                        >
-                          {size}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
                   {/* Color Filter */}
                   <div className="mb-6">
                     <h3 className="font-medium text-gray-900 mb-3">Color</h3>
@@ -438,6 +387,28 @@ export function SearchResults({ searchTerm }: SearchResultsProps) {
                       ))}
                     </div>
                   </div>
+
+                  {/* Size Filter - Only show for clothing categories */}
+                  {hasClothingProducts && (
+                    <div className="mb-6">
+                      <h3 className="font-medium text-gray-900 mb-3">Size</h3>
+                      <div className="flex flex-wrap gap-2">
+                        {['S', 'M', 'L', 'XL', 'XXL'].map((size) => (
+                          <button
+                            key={size}
+                            onClick={() => toggleSize(size)}
+                            className={`px-3 py-1.5 text-sm rounded-md border ${
+                              selectedSizes.includes(size)
+                                ? 'bg-blue-600 text-white border-blue-600'
+                                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                            }`}
+                          >
+                            {size}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Brand Filter */}
                   <div className="mb-6">
@@ -598,20 +569,9 @@ export function SearchResults({ searchTerm }: SearchResultsProps) {
       <div className="max-w-7xl mx-auto px-4 py-6">
         <div className="flex flex-col lg:flex-row gap-6">
           {/* Filter Pills */}
-          {(selectedCategory.length > 0 || selectedBrands.length > 0 || priceRange.min || priceRange.max || selectedSizes.length > 0 || selectedColors.length > 0 || minRating > 0 || availability !== "all") && (
+          {(selectedBrands.length > 0 || priceRange.min || priceRange.max || (hasClothingProducts && selectedSizes.length > 0) || selectedColors.length > 0 || minRating > 0 || availability !== "all") && (
             <div className="w-full mb-4">
               <div className="flex flex-wrap gap-2">
-                {selectedCategory.map((category) => (
-                  <span key={category} className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800">
-                    {category}
-                    <button 
-                      onClick={() => toggleCategory(category)}
-                      className="ml-2 inline-flex items-center justify-center w-4 h-4 rounded-full bg-blue-200 text-blue-800 hover:bg-blue-300"
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
                 {selectedBrands.map((brand) => (
                   <span key={brand} className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800">
                     {brand}
@@ -623,7 +583,7 @@ export function SearchResults({ searchTerm }: SearchResultsProps) {
                     </button>
                   </span>
                 ))}
-                {selectedSizes.map((size) => (
+                {hasClothingProducts && selectedSizes.map((size) => (
                   <span key={size} className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800">
                     Size: {size}
                     <button 
@@ -706,30 +666,6 @@ export function SearchResults({ searchTerm }: SearchResultsProps) {
                 </button>
               </div>
 
-              {/* Categories Filter */}
-              <div className="mb-6">
-                <h3 className="font-medium text-gray-900 mb-3">Categories</h3>
-                <div className="space-y-2">
-                  {categories.map((category) => (
-                    <div key={category._id} className="flex items-center">
-                      <input
-                        id={`category-${category._id}`}
-                        type="checkbox"
-                        checked={selectedCategory.includes(category.name)}
-                        onChange={() => toggleCategory(category.name)}
-                        className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                      />
-                      <label 
-                        htmlFor={`category-${category._id}`} 
-                        className="ml-3 text-sm text-gray-600"
-                      >
-                        {category.name}
-                      </label>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
               {/* Price Range Filter */}
               <div className="mb-6">
                 <h3 className="font-medium text-gray-900 mb-3">Price Range</h3>
@@ -754,25 +690,27 @@ export function SearchResults({ searchTerm }: SearchResultsProps) {
                 </div>
               </div>
 
-              {/* Size Filter */}
-              <div className="mb-6">
-                <h3 className="font-medium text-gray-900 mb-3">Size</h3>
-                <div className="flex flex-wrap gap-2">
-                  {['S', 'M', 'L', 'XL', 'XXL'].map((size) => (
-                    <button
-                      key={size}
-                      onClick={() => toggleSize(size)}
-                      className={`px-3 py-1.5 text-sm rounded-md border ${
-                        selectedSizes.includes(size)
-                          ? 'bg-blue-600 text-white border-blue-600'
-                          : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
-                      }`}
-                    >
-                      {size}
-                    </button>
-                  ))}
+              {/* Size Filter - Only show for clothing categories */}
+              {hasClothingProducts && (
+                <div className="mb-6">
+                  <h3 className="font-medium text-gray-900 mb-3">Size</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {['S', 'M', 'L', 'XL', 'XXL'].map((size) => (
+                      <button
+                        key={size}
+                        onClick={() => toggleSize(size)}
+                        className={`px-3 py-1.5 text-sm rounded-md border ${
+                          selectedSizes.includes(size)
+                            ? 'bg-blue-600 text-white border-blue-600'
+                            : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                        }`}
+                      >
+                        {size}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Color Filter */}
               <div className="mb-6">
@@ -1041,132 +979,14 @@ export function SearchResults({ searchTerm }: SearchResultsProps) {
                   : "space-y-6"
                 }>
                   {paginatedProducts.map((product) => (
-                    <div 
+                    <EnhancedProductCard 
                       key={product._id} 
-                      className={`bg-white rounded-lg shadow-sm overflow-hidden border hover:shadow-md transition-shadow ${
-                        viewMode === "list" ? "flex" : ""
-                      }`}
-                    >
-                      {/* Product Image */}
-                      <div className={`relative ${
-                        viewMode === "list" ? "w-1/3" : ""
-                      }`}>
-                        <div 
-                          className={`bg-gray-100 relative group cursor-pointer ${
-                            viewMode === "list" ? "h-full" : "h-48"
-                          }`}
-                          onClick={() => setSelectedProductId(product._id)}
-                        >
-                          {product.imageUrls && product.imageUrls[0] ? (
-                            <img
-                              src={product.imageUrls[0]}
-                              alt={product.name}
-                              className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-200 ${
-                                viewMode === "list" ? "object-contain" : ""
-                              }`}
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-gray-400">
-                              <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                              </svg>
-                            </div>
-                          )}
-                          
-                          {/* Discount Badge */}
-                          {product.originalPrice && product.originalPrice > product.price && (
-                            <div className="absolute top-2 left-2 bg-green-600 text-white text-xs font-bold px-2 py-1 rounded">
-                              {Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)}% off
-                            </div>
-                          )}
-                          
-                          {/* Wishlist Icon */}
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleAddToWishlist(product._id);
-                            }}
-                            className="absolute top-2 right-2 p-2 bg-white rounded-full shadow-sm hover:bg-gray-50"
-                          >
-                            <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                            </svg>
-                          </button>
-                          
-                          {/* Out of Stock Overlay */}
-                          {product.inventory === 0 && (
-                            <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center">
-                              <span className="text-white font-bold text-sm">OUT OF STOCK</span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                      
-                      {/* Product Details */}
-                      <div className={`p-4 ${viewMode === "list" ? "flex-1" : ""}`}>
-                        <div 
-                          className={`${
-                            viewMode === "list" ? "flex flex-col h-full" : ""
-                          }`}
-                        >
-                          <div className={`${viewMode === "list" ? "flex-1" : ""}`}>
-                            <h3 
-                              className="font-medium text-gray-900 mb-1 cursor-pointer hover:text-blue-600"
-                              onClick={() => setSelectedProductId(product._id)}
-                            >
-                              {highlightKeywords(product.name, localSearchTerm.toLowerCase().split(' '))}
-                            </h3>
-                            <p className="text-sm text-gray-500 mb-2">{product.brand}</p>
-                            
-                            {/* Rating */}
-                            <div className="flex items-center gap-1 mb-2">
-                              <div className="flex items-center">
-                                {[...Array(5)].map((_, i) => (
-                                  <svg
-                                    key={i}
-                                    className={`w-4 h-4 ${
-                                      i < Math.floor(product.rating) ? 'text-yellow-400' : 'text-gray-300'
-                                    }`}
-                                    fill="currentColor"
-                                    viewBox="0 0 20 20"
-                                  >
-                                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                                  </svg>
-                                ))}
-                              </div>
-                              <span className="text-sm text-gray-600">
-                                {product.reviewCount > 0 ? `(${product.reviewCount})` : ''}
-                              </span>
-                            </div>
-                          </div>
-                          
-                          {/* Price and Actions */}
-                          <div className={`${viewMode === "list" ? "mt-4" : ""}`}>
-                            <div className="flex items-center gap-2 mb-3">
-                              <span className="text-lg font-semibold text-gray-900">{formatPrice(product.price)}</span>
-                              {product.originalPrice && product.originalPrice > product.price && (
-                                <span className="text-sm text-gray-500 line-through">{formatPrice(product.originalPrice)}</span>
-                              )}
-                            </div>
-                            
-                            {/* Action Buttons */}
-                            <div className="flex gap-2">
-                              <button
-                                onClick={() => handleAddToCart(product._id)}
-                                disabled={product.inventory === 0}
-                                className={`w-full py-2 px-3 text-sm rounded-md ${
-                                  product.inventory === 0
-                                    ? "bg-gray-200 text-gray-500 cursor-not-allowed"
-                                    : "bg-blue-600 text-white hover:bg-blue-700"
-                                }`}
-                              >
-                                {product.inventory === 0 ? "Out of Stock" : "Add to Cart"}
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
+                      product={product} 
+                      onProductClick={setSelectedProductId}
+                      highlightKeywords={highlightKeywords}
+                      imageFit="cover" // Use cover mode for professional cropped look
+                      imagePosition="center" // Focus on center of image
+                    />
                   ))}
                 </div>
                 

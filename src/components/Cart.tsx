@@ -198,7 +198,7 @@ export function Cart() {
                       <img
                         src={item.product.imageUrls[0]}
                         alt={item.product.name}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-contain"
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-gray-400 text-xs">
@@ -210,6 +210,10 @@ export function Cart() {
                   <div className="flex-1">
                     <h3 className="font-semibold text-gray-900">{item.product?.name}</h3>
                     <p className="text-sm text-gray-600">{item.product?.brand}</p>
+                    {/* Display size for clothing products */}
+                    {item.size && (
+                      <p className="text-sm text-gray-500">Size: <span className="font-medium">{item.size}</span></p>
+                    )}
                     <p className="text-lg font-bold text-gray-900 mt-1">{formatPrice(item.product?.price || 0)}</p>
                     {item.product && item.product.inventory === 0 && (
                       <p className="text-sm text-red-600 font-medium mt-1">Out of Stock</p>

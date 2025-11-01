@@ -508,7 +508,7 @@ function ProductsView({
                     <div className="flex items-center">
                       <div className="h-10 w-10 flex-shrink-0">
                         {product.imageUrls?.[0] ? (
-                          <img className="h-10 w-10 rounded-lg object-cover" src={product.imageUrls[0]} alt="" />
+                          <img className="h-10 w-10 rounded-lg object-contain" src={product.imageUrls[0]} alt="" />
                         ) : (
                           <div className="h-10 w-10 rounded-lg bg-gray-200 flex items-center justify-center">
                             <span className="text-gray-400 text-xs">No img</span>

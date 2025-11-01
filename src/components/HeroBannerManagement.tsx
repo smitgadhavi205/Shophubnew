@@ -211,7 +211,7 @@ export function HeroBannerManagement() {
                         <img
                           src={banner.imageUrl}
                           alt={banner.title}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-contain"
                         />
                       ) : (
                         <div className="w-full h-full bg-gray-200 flex items-center justify-center">
@@ -399,7 +399,7 @@ export function HeroBannerManagement() {
                 <img
                   src={banner.imageUrl}
                   alt={banner.title}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain"
                 />
               ) : (
                 <div className="w-full h-full bg-gray-200 flex items-center justify-center">
@@ -788,7 +788,7 @@ function BannerForm({ bannerId, onBack }: { bannerId?: string | null; onBack: ()
               <img
                 src={existingBanner.imageUrl}
                 alt="Current banner"
-                className="w-full max-w-md h-32 object-cover rounded border"
+                className="w-full max-w-md h-32 object-contain"
               />
               <p className="text-xs text-gray-500 mt-1">Current banner image</p>
             </div>

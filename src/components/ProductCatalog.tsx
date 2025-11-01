@@ -180,7 +180,7 @@ export function ProductCatalog({ searchTerm: propSearchTerm = "" }: ProductCatal
             <img
               src={heroBanners[currentBannerIndex]?.imageUrl ?? ''}
               alt="Hero Banner"
-              className="w-full h-full object-cover"
+              className="w-full h-full object-contain"
             />
             
             {/* Left Arrow */}
@@ -321,7 +321,7 @@ export function ProductCatalog({ searchTerm: propSearchTerm = "" }: ProductCatal
                     <img
                       src={product.imageUrls[0]}
                       alt={product.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                      className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-200"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-gray-400">
@@ -525,7 +525,7 @@ function HomepageSection({
               <img
                 src={card.imageUrl}
                 alt={card.title}
-                className="w-full h-48 object-cover"
+                className="w-full h-full object-contain"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
               <div className="absolute bottom-4 left-4 right-4 text-white">
@@ -609,7 +609,7 @@ function ProductCarousel({
                     <img
                       src={product.imageUrls[0]}
                       alt={product.name}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-contain"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-gray-400">

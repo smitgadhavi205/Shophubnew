@@ -199,6 +199,7 @@ export const createProduct = mutation({
     price: v.number(),
     originalPrice: v.optional(v.number()),
     category: v.string(),
+    subcategory: v.optional(v.string()),
     brand: v.string(),
     images: v.array(v.id("_storage")),
     specifications: v.object({
@@ -206,7 +207,28 @@ export const createProduct = mutation({
       dimensions: v.optional(v.string()),
       color: v.optional(v.string()),
       material: v.optional(v.string()),
+      size: v.optional(v.string()),
+      brand_model: v.optional(v.string()),
+      care_instructions: v.optional(v.string()),
+      fabric_type: v.optional(v.string()),
+      fit_type: v.optional(v.string()),
+      fit: v.optional(v.string()),
+      care: v.optional(v.string()),
+      fabric_weight: v.optional(v.string()),
+      collar_type: v.optional(v.string()),
+      display_size: v.optional(v.string()),
+      battery_life: v.optional(v.string()),
+      connectivity: v.optional(v.array(v.string())),
+      warranty: v.optional(v.string()),
+      power_consumption: v.optional(v.string()),
+      origin_country: v.optional(v.string()),
+      warranty_period: v.optional(v.string()),
     }),
+    // Add size options
+    sizeOptions: v.optional(v.array(v.object({
+      size: v.string(),
+      quantity: v.number(),
+    }))),
     inventory: v.number(),
     isActive: v.boolean(),
     tags: v.array(v.string()),
@@ -214,11 +236,25 @@ export const createProduct = mutation({
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
 
+    // Create searchable text
+    const searchableText = [
+      args.name,
+      args.brand,
+      args.brand, // Add brand twice for higher search weight
+      args.category,
+      args.description,
+      args.specifications.color || '',
+      args.specifications.size || '',
+      args.specifications.material || '',
+      ...args.tags
+    ].join(' ').toLowerCase();
+
     const productId = await ctx.db.insert("products", {
       ...args,
       rating: 0,
       reviewCount: 0,
       purchaseCount: 0,
+      searchableText,
     });
 
     return productId;
@@ -234,6 +270,7 @@ export const updateProduct = mutation({
     price: v.number(),
     originalPrice: v.optional(v.number()),
     category: v.string(),
+    subcategory: v.optional(v.string()),
     brand: v.string(),
     images: v.array(v.id("_storage")),
     specifications: v.object({
@@ -241,7 +278,28 @@ export const updateProduct = mutation({
       dimensions: v.optional(v.string()),
       color: v.optional(v.string()),
       material: v.optional(v.string()),
+      size: v.optional(v.string()),
+      brand_model: v.optional(v.string()),
+      care_instructions: v.optional(v.string()),
+      fabric_type: v.optional(v.string()),
+      fit_type: v.optional(v.string()),
+      fit: v.optional(v.string()),
+      care: v.optional(v.string()),
+      fabric_weight: v.optional(v.string()),
+      collar_type: v.optional(v.string()),
+      display_size: v.optional(v.string()),
+      battery_life: v.optional(v.string()),
+      connectivity: v.optional(v.array(v.string())),
+      warranty: v.optional(v.string()),
+      power_consumption: v.optional(v.string()),
+      origin_country: v.optional(v.string()),
+      warranty_period: v.optional(v.string()),
     }),
+    // Add size options
+    sizeOptions: v.optional(v.array(v.object({
+      size: v.string(),
+      quantity: v.number(),
+    }))),
     inventory: v.number(),
     isActive: v.boolean(),
     tags: v.array(v.string()),
@@ -250,7 +308,24 @@ export const updateProduct = mutation({
     await requireAdmin(ctx);
 
     const { productId, ...updateData } = args;
-    await ctx.db.patch(productId, updateData);
+    
+    // Create searchable text
+    const searchableText = [
+      updateData.name,
+      updateData.brand,
+      updateData.brand, // Add brand twice for higher search weight
+      updateData.category,
+      updateData.description,
+      updateData.specifications.color || '',
+      updateData.specifications.size || '',
+      updateData.specifications.material || '',
+      ...updateData.tags
+    ].join(' ').toLowerCase();
+    
+    await ctx.db.patch(productId, {
+      ...updateData,
+      searchableText,
+    });
   },
 });
 
@@ -592,16 +667,38 @@ export const bulkUploadProducts = mutation({
       price: v.number(),
       originalPrice: v.optional(v.number()),
       category: v.string(),
+      subcategory: v.optional(v.string()),
       brand: v.string(),
       inventory: v.number(),
       isActive: v.boolean(),
       tags: v.array(v.string()),
       specifications: v.object({
-        weight: v.string(),
-        dimensions: v.string(),
-        color: v.string(),
-        material: v.string(),
+        weight: v.optional(v.string()),
+        dimensions: v.optional(v.string()),
+        color: v.optional(v.string()),
+        material: v.optional(v.string()),
+        size: v.optional(v.string()),
+        brand_model: v.optional(v.string()),
+        care_instructions: v.optional(v.string()),
+        fabric_type: v.optional(v.string()),
+        fit_type: v.optional(v.string()),
+        fit: v.optional(v.string()),
+        care: v.optional(v.string()),
+        fabric_weight: v.optional(v.string()),
+        collar_type: v.optional(v.string()),
+        display_size: v.optional(v.string()),
+        battery_life: v.optional(v.string()),
+        connectivity: v.optional(v.array(v.string())),
+        warranty: v.optional(v.string()),
+        power_consumption: v.optional(v.string()),
+        origin_country: v.optional(v.string()),
+        warranty_period: v.optional(v.string()),
       }),
+      // Add size options to bulk upload
+      sizeOptions: v.optional(v.array(v.object({
+        size: v.string(),
+        quantity: v.number(),
+      }))),
       imageUrls: v.array(v.string()), // Add image URLs to the product schema
     })),
   },
@@ -662,6 +759,19 @@ export const bulkUploadProducts = mutation({
           }
         }
         
+        // Create searchable text
+        const searchableText = [
+          product.name,
+          product.brand,
+          product.brand, // Add brand twice for higher search weight
+          product.category,
+          product.description,
+          product.specifications.color || '',
+          product.specifications.size || '',
+          product.specifications.material || '',
+          ...(product.tags || [])
+        ].join(' ').toLowerCase();
+        
         // Insert product with uploaded image IDs
         console.log(`Inserting product: ${product.name} with ${imageIds.length} images`);
         await ctx.db.insert("products", {
@@ -670,15 +780,18 @@ export const bulkUploadProducts = mutation({
           price: product.price,
           originalPrice: product.originalPrice,
           category: product.category,
+          subcategory: product.subcategory,
           brand: product.brand,
           images: imageIds, // Use the uploaded image IDs
+          specifications: product.specifications,
+          sizeOptions: product.sizeOptions,
           inventory: product.inventory,
           isActive: product.isActive,
           tags: product.tags,
-          specifications: product.specifications,
           rating: 0,
           reviewCount: 0,
           purchaseCount: 0,
+          searchableText,
         });
         successCount++;
         console.log(`Successfully inserted product: ${product.name}`);

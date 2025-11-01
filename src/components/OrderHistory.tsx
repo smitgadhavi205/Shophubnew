@@ -101,7 +101,13 @@ export function OrderHistory() {
                   <div key={index} className="flex items-center justify-between">
                     <div className="flex-1">
                       <p className="font-medium text-gray-900">{item.productName}</p>
-                      <p className="text-sm text-gray-600">Quantity: {item.quantity}</p>
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm text-gray-600">Quantity: {item.quantity}</p>
+                        {/* Display size for clothing products */}
+                        {item.size && (
+                          <p className="text-sm text-gray-600">Size: <span className="font-medium">{item.size}</span></p>
+                        )}
+                      </div>
                     </div>
                     <div className="flex items-center gap-3">
                       <p className="font-medium text-gray-900">${(item.price * item.quantity).toFixed(2)}</p>

@@ -132,8 +132,8 @@ const SearchAutocomplete: React.FC = () => {
     setSelectedIndex(-1);
     setSearchTerm('');
     
-    // Navigate to search results page
-    navigate('search', { searchQuery: term });
+    // Navigate to product listing page
+    navigate('productListing', { searchQuery: term });
   };
   
   const handleSuggestionClick = (suggestion: Suggestion) => {
@@ -156,10 +156,10 @@ const SearchAutocomplete: React.FC = () => {
       // This would be implemented based on actual browsing history
       console.log('Resume browsing action');
     } else {
-      // For search suggestions, navigate to search results
+      // For search suggestions, navigate to product listing
       const searchParams = new URLSearchParams(suggestion.action.split('?')[1]);
       const query = searchParams.get('q') || '';
-      navigate('search', { searchQuery: query });
+      navigate('productListing', { searchQuery: query });
     }
   };
   
@@ -174,7 +174,7 @@ const SearchAutocomplete: React.FC = () => {
       type: 'search',
       text: `${searchTerm} - Search`,
       icon: 'search',
-      action: `/search?q=${encodeURIComponent(searchTerm)}`
+      action: `/productListing?q=${encodeURIComponent(searchTerm)}`
     });
     
     // Add category suggestions
@@ -201,7 +201,7 @@ const SearchAutocomplete: React.FC = () => {
         type: 'recent',
         text: `${term} - Recent search`,
         icon: 'history',
-        action: `/search?q=${encodeURIComponent(term)}`
+        action: `/productListing?q=${encodeURIComponent(term)}`
       });
     });
     
@@ -215,7 +215,7 @@ const SearchAutocomplete: React.FC = () => {
         type: 'search',
         text: `${term} - Popular search`,
         icon: 'search',
-        action: `/search?q=${encodeURIComponent(term)}`
+        action: `/productListing?q=${encodeURIComponent(term)}`
       });
     });
     
@@ -318,7 +318,7 @@ const SearchAutocomplete: React.FC = () => {
           <SearchIcon />
         </button>
       </div>
-      
+
       {isOpen && (
         <div className="absolute top-full left-0 right-0 mt-1 bg-white rounded-md shadow-lg border border-gray-200 z-50 animate-fadeIn">
           {isLoading ? (

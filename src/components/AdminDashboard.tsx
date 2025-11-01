@@ -298,7 +298,7 @@ function ProductsView({
                     <div className="flex items-center">
                       <div className="h-10 w-10 flex-shrink-0">
                         {product.imageUrls?.[0] ? (
-                          <img className="h-10 w-10 rounded-lg object-cover" src={product.imageUrls[0]} alt="" />
+                          <img className="h-10 w-10 rounded-lg object-contain" src={product.imageUrls[0]} alt="" />
                         ) : (
                           <div className="h-10 w-10 rounded-lg bg-gray-200 flex items-center justify-center">
                             <span className="text-gray-400 text-xs">No img</span>
@@ -369,7 +369,9 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
       dimensions: '',
       color: '',
       material: ''
-    }
+    },
+    // Add size options state
+    sizeOptions: [] as { size: string; quantity: string }[]
   });
   const [isLoading, setIsLoading] = useState(false);
   const [imageFiles, setImageFiles] = useState<FileList | null>(null);
@@ -424,7 +426,12 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
           dimensions: existingProduct.specifications?.dimensions || '',
           color: existingProduct.specifications?.color || '',
           material: existingProduct.specifications?.material || ''
-        }
+        },
+        // Load size options if they exist
+        sizeOptions: existingProduct.sizeOptions?.map((option: any) => ({
+          size: option.size,
+          quantity: option.quantity.toString()
+        })) || []
       });
     }
   }, [existingProduct]);
@@ -446,6 +453,32 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
         [name]: type === 'checkbox' ? (e.target as HTMLInputElement).checked : value
       }));
     }
+  };
+
+  // Handle size options changes
+  const handleSizeOptionChange = (index: number, field: 'size' | 'quantity', value: string) => {
+    setFormData(prev => {
+      const newSizeOptions = [...prev.sizeOptions];
+      newSizeOptions[index] = { ...newSizeOptions[index], [field]: value };
+      return { ...prev, sizeOptions: newSizeOptions };
+    });
+  };
+
+  // Add a new size option
+  const addSizeOption = () => {
+    setFormData(prev => ({
+      ...prev,
+      sizeOptions: [...prev.sizeOptions, { size: '', quantity: '' }]
+    }));
+  };
+
+  // Remove a size option
+  const removeSizeOption = (index: number) => {
+    setFormData(prev => {
+      const newSizeOptions = [...prev.sizeOptions];
+      newSizeOptions.splice(index, 1);
+      return { ...prev, sizeOptions: newSizeOptions };
+    });
   };
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -488,6 +521,14 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
     try {
       const imageIds = await uploadImages();
       
+      // Transform size options to the correct format
+      const sizeOptions = formData.sizeOptions
+        .filter(option => option.size && option.quantity)
+        .map(option => ({
+          size: option.size,
+          quantity: parseInt(option.quantity)
+        }));
+
       const productData = {
         name: formData.name,
         description: formData.description,
@@ -499,7 +540,9 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
         images: imageIds as any,
         isActive: formData.isActive,
         tags: formData.tags.split(',').map(tag => tag.trim()).filter(tag => tag.length > 0),
-        specifications: formData.specifications
+        specifications: formData.specifications,
+        // Add size options
+        sizeOptions: sizeOptions.length > 0 ? sizeOptions : undefined
       };
 
       if (productId) {
@@ -766,6 +809,59 @@ function ProductForm({ productId, onBack }: { productId?: string; onBack: () => 
                 placeholder="Canvas"
               />
             </div>
+          </div>
+        </div>
+
+        {/* Size Options for Clothing Products */}
+        <div>
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-medium text-gray-900">Size Options (for Clothing)</h3>
+            <button
+              type="button"
+              onClick={addSizeOption}
+              className="text-sm text-blue-600 hover:text-blue-800 flex items-center"
+            >
+              + Add Size Option
+            </button>
+          </div>
+          <div className="space-y-3">
+            {formData.sizeOptions.map((option, index) => (
+              <div key={index} className="flex items-center gap-3">
+                <div className="flex-1">
+                  <input
+                    type="text"
+                    value={option.size}
+                    onChange={(e) => handleSizeOptionChange(index, 'size', e.target.value)}
+                    placeholder="Size (e.g., S, M, L)"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                </div>
+                <div className="flex-1">
+                  <input
+                    type="number"
+                    value={option.quantity}
+                    onChange={(e) => handleSizeOptionChange(index, 'quantity', e.target.value)}
+                    placeholder="Quantity"
+                    min="0"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => removeSizeOption(index)}
+                  className="text-red-600 hover:text-red-800 p-2"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </button>
+              </div>
+            ))}
+            {formData.sizeOptions.length === 0 && (
+              <p className="text-sm text-gray-500">
+                No size options added. Click "Add Size Option" to specify sizes and quantities for this product.
+              </p>
+            )}
           </div>
         </div>
 

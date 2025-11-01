@@ -10,6 +10,8 @@ export const createOrder = mutation({
     items: v.array(v.object({
       productId: v.id("products"),
       quantity: v.number(),
+      // Add size option to order items
+      size: v.optional(v.string()),
     })),
     shippingAddress: v.object({
       fullName: v.string(),
@@ -35,7 +37,18 @@ export const createOrder = mutation({
       const product = await ctx.db.get(item.productId);
       if (!product) throw new Error(`Product ${item.productId} not found`);
       
-      if (product.inventory < item.quantity) {
+      // Check inventory based on product type
+      if (product.category === "Clothing" && item.size && product.sizeOptions) {
+        // For clothing products with size options, check size-specific inventory
+        const sizeOption = product.sizeOptions.find(option => option.size === item.size);
+        if (!sizeOption) {
+          throw new Error(`Selected size ${item.size} is not available for ${product.name}`);
+        }
+        
+        if (sizeOption.quantity < item.quantity) {
+          throw new Error(`Insufficient inventory for size ${item.size} of ${product.name}`);
+        }
+      } else if (product.inventory < item.quantity) {
         throw new Error(`Insufficient inventory for ${product.name}`);
       }
 
@@ -47,12 +60,30 @@ export const createOrder = mutation({
         productName: product.name,
         price: product.price,
         quantity: item.quantity,
+        // Add size to order items
+        size: item.size,
       });
 
-      // Update inventory
-      await ctx.db.patch(item.productId, {
-        inventory: product.inventory - item.quantity,
-      });
+      // Update inventory based on product type
+      if (product.category === "Clothing" && item.size && product.sizeOptions) {
+        // For clothing products, update size-specific inventory
+        const updatedSizeOptions = product.sizeOptions.map(option => 
+          option.size === item.size 
+            ? { ...option, quantity: option.quantity - item.quantity } 
+            : option
+        );
+        
+        await ctx.db.patch(item.productId, {
+          sizeOptions: updatedSizeOptions,
+          // Also update overall inventory
+          inventory: product.inventory - item.quantity,
+        });
+      } else {
+        // For non-clothing products, update overall inventory
+        await ctx.db.patch(item.productId, {
+          inventory: product.inventory - item.quantity,
+        });
+      }
     }
 
     // Generate order number

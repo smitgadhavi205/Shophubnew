@@ -35,6 +35,10 @@ module.exports = {
         "form-field": "16px",
         section: "32px",
       },
+      width: {
+        '3/10': '30%',
+        '7/10': '70%',
+      },
     },
   },
   variants: {
@@ -42,4 +46,7 @@ module.exports = {
       boxShadow: ["hover", "active"],
     },
   },
+  plugins: [
+    require('@tailwindcss/line-clamp'),
+  ],
 };

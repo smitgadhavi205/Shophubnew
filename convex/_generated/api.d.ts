@@ -27,6 +27,8 @@ import type * as heroBanners from "../heroBanners.js";
 import type * as homepage from "../homepage.js";
 import type * as http from "../http.js";
 import type * as migrations_002_fix_support_tickets_schema from "../migrations/002_fix_support_tickets_schema.js";
+import type * as migrations_003_populate_searchable_text from "../migrations/003_populate_searchable_text.js";
+import type * as migrations_004_add_size_options_to_products from "../migrations/004_add_size_options_to_products.js";
 import type * as orders from "../orders.js";
 import type * as products from "../products.js";
 import type * as reviews from "../reviews.js";
@@ -59,6 +61,8 @@ declare const fullApi: ApiFromModules<{
   homepage: typeof homepage;
   http: typeof http;
   "migrations/002_fix_support_tickets_schema": typeof migrations_002_fix_support_tickets_schema;
+  "migrations/003_populate_searchable_text": typeof migrations_003_populate_searchable_text;
+  "migrations/004_add_size_options_to_products": typeof migrations_004_add_size_options_to_products;
   orders: typeof orders;
   products: typeof products;
   reviews: typeof reviews;

@@ -35,18 +35,24 @@ const applicationTables = {
       origin_country: v.optional(v.string()),
       warranty_period: v.optional(v.string()),
     }),
+    // Add size options for clothing products
+    sizeOptions: v.optional(v.array(v.object({
+      size: v.string(),
+      quantity: v.number(),
+    }))),
     inventory: v.number(),
     isActive: v.boolean(),
     tags: v.array(v.string()),
     rating: v.number(),
     reviewCount: v.number(),
     purchaseCount: v.optional(v.number()),
+    searchableText: v.string(),
   })
     .index("by_category", ["category"])
     .index("by_brand", ["brand"])
     .index("by_active", ["isActive"])
     .searchIndex("search_products", {
-      searchField: "name",
+      searchField: "searchableText",
       filterFields: ["category", "brand", "isActive"],
     }),
 
@@ -64,6 +70,8 @@ const applicationTables = {
     userId: v.id("users"),
     productId: v.id("products"),
     quantity: v.number(),
+    // Add size option to cart items
+    size: v.optional(v.string()),
   })
     .index("by_user", ["userId"])
     .index("by_user_product", ["userId", "productId"]),
@@ -88,6 +96,8 @@ const applicationTables = {
       actualPriceAtPurchase: v.optional(v.number()),
       sellingPriceAtPurchase: v.optional(v.number()),
       discountPerItem: v.optional(v.number()),
+      // Add size option to order items
+      size: v.optional(v.string()),
     })),
     totalAmount: v.number(),
     shippingAddress: v.object({

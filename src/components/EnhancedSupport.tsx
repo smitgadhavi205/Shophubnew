@@ -1141,7 +1141,7 @@ export function EnhancedSupport() {
                           <img 
                             src={attachment.previewUrl} 
                             alt={attachment.name}
-                            className="w-full h-20 object-cover"
+                            className="w-full h-20 object-contain"
                           />
                         ) : (
                           <div className="w-full h-20 flex items-center justify-center bg-gray-100">

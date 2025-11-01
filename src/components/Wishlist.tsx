@@ -51,7 +51,7 @@ export function Wishlist() {
                 <img
                   src={item.product.imageUrls[0]}
                   alt={item.product.name}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain"
                 />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-gray-400">
