@@ -224,8 +224,20 @@ export const getCartTotal = query({
     let total = 0;
     let itemCount = 0;
 
+    // Use Promise.all to fetch products in parallel for better performance
+    const productPromises = cartItems.map(item => ctx.db.get(item.productId));
+    const products = await Promise.all(productPromises);
+    
+    // Create a map for quick lookup
+    const productMap = new Map();
+    products.forEach((product, index) => {
+      if (product) {
+        productMap.set(cartItems[index].productId, product);
+      }
+    });
+
     for (const item of cartItems) {
-      const product = await ctx.db.get(item.productId);
+      const product = productMap.get(item.productId);
       if (product) {
         total += product.price * item.quantity;
         itemCount += item.quantity;

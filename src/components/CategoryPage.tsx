@@ -5,13 +5,17 @@ import { toast } from "sonner";
 import { ProductDetail } from "./ProductDetail";
 import { formatPrice } from "../lib/utils";
 import { ProductCard } from "./ProductCard";
+import { useParams } from "react-router-dom";
 
 interface CategoryPageProps {
-  categoryName: string;
+  categoryName?: string;
   onBack?: () => void;
 }
 
-export function CategoryPage({ categoryName, onBack }: CategoryPageProps) {
+export function CategoryPage({ categoryName: propCategoryName, onBack }: CategoryPageProps) {
+  const { categoryName: routeCategoryName } = useParams<{ categoryName: string }>();
+  const categoryName = propCategoryName || routeCategoryName || '';
+  
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState("");
   const [priceRange, setPriceRange] = useState({ min: "", max: "" });
@@ -211,105 +215,51 @@ export function CategoryPage({ categoryName, onBack }: CategoryPageProps) {
 
               {/* Sort By */}
               <div className="mb-4">
-                <h3 className="font-medium text-gray-900 mb-2 text-sm">Sort by</h3>
+                <h3 className="font-medium text-gray-900 mb-2 text-sm">Sort By</h3>
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
-                  className="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-2 py-1.5 border border-gray-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 >
-                  <option value="">Featured</option>
+                  <option value="">Relevance</option>
                   <option value="price_low">Price: Low to High</option>
                   <option value="price_high">Price: High to Low</option>
-                  <option value="rating">Top Rated</option>
+                  <option value="rating">Customer Rating</option>
                   <option value="newest">Newest Arrivals</option>
                 </select>
               </div>
-
-              {/* Apply button for mobile */}
-              {isMobileFilterOpen && (
-                <button
-                  onClick={() => setIsMobileFilterOpen(false)}
-                  className="w-full py-2.5 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
-                >
-                  Apply Filters
-                </button>
-              )}
             </div>
           </div>
 
-          {/* Main Content - 70% width on desktop */}
+          {/* Product Grid - 70% width on desktop */}
           <div className="lg:w-7/10">
-            {/* Active Filters */}
-            {(selectedBrands.length > 0 || priceRange.min || priceRange.max) && (
-              <div className="w-full mb-4">
-                <div className="flex flex-wrap gap-2">
-                  {selectedBrands.map((brand) => (
-                    <span key={brand} className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                      {brand}
-                      <button 
-                        onClick={() => toggleBrand(brand)}
-                        className="ml-1.5 inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-blue-200 text-blue-800 hover:bg-blue-300 text-xs"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  ))}
-                  {priceRange.min && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                      Min: {priceRange.min}
-                      <button 
-                        onClick={() => setPriceRange({...priceRange, min: ""})}
-                        className="ml-1.5 inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-blue-200 text-blue-800 hover:bg-blue-300 text-xs"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  )}
-                  {priceRange.max && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                      Max: {priceRange.max}
-                      <button 
-                        onClick={() => setPriceRange({...priceRange, max: ""})}
-                        className="ml-1.5 inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-blue-200 text-blue-800 hover:bg-blue-300 text-xs"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Products Grid - 5 products per row on desktop, 2 on mobile */}
-            {filteredProducts.length > 0 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
+            <div className="bg-white rounded-lg shadow-sm p-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-4">
                 {filteredProducts.map((product) => (
-                  <ProductCard 
-                    key={product._id} 
-                    product={product} 
+                  <ProductCard
+                    key={product._id}
+                    product={product}
                     onProductClick={setSelectedProductId}
                     imageFit="contain"
                     imagePosition="center"
                   />
                 ))}
               </div>
-            ) : (
-              <div className="text-center py-12">
-                <div className="mb-4">
-                  <svg className="w-16 h-16 text-gray-400 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
-                  </svg>
+              
+              {filteredProducts.length === 0 && (
+                <div className="text-center py-12">
+                  <div className="text-gray-400 text-6xl mb-4">📦</div>
+                  <h3 className="text-lg font-medium text-gray-900 mb-2">No products found</h3>
+                  <p className="text-gray-500 mb-4">Try adjusting your filters to see more products</p>
+                  <button
+                    onClick={clearAllFilters}
+                    className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                  >
+                    Clear All Filters
+                  </button>
                 </div>
-                <p className="text-gray-500 text-lg mb-2">No products found in this category</p>
-                <p className="text-gray-400 text-sm">Try adjusting your filters or check back later.</p>
-                <button
-                  onClick={clearAllFilters}
-                  className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-                >
-                  Clear All Filters
-                </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
       </div>

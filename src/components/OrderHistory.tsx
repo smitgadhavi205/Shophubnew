@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { ReviewModal } from "./ReviewModal";
+import { formatPrice } from "../lib/utils";
 
 export function OrderHistory() {
   const orders = useQuery(api.orders.getUserOrders) || [];
@@ -89,7 +90,7 @@ export function OrderHistory() {
                       Payment {order.paymentStatus}
                     </span>
                   </div>
-                  <p className="text-lg font-bold text-gray-900">${order.totalAmount.toFixed(2)}</p>
+                  <p className="text-lg font-bold text-gray-900">{formatPrice(order.totalAmount)}</p>
                 </div>
               </div>
             </div>
@@ -110,7 +111,7 @@ export function OrderHistory() {
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
-                      <p className="font-medium text-gray-900">${(item.price * item.quantity).toFixed(2)}</p>
+                      <p className="font-medium text-gray-900">{formatPrice(item.price * item.quantity)}</p>
                       {order.orderStatus === 'delivered' && (
                         <button
                           onClick={() => openReviewModal(item.productId, item.productName, order._id)}

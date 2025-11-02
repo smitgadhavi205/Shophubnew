@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useQuery } from 'convex/react';
 import { api } from '../../convex/_generated/api';
-import { useNavigate } from '../App';
+import { useNavigate } from 'react-router-dom';
 
 interface Suggestion {
   type: 'search' | 'category' | 'recent' | 'action';
@@ -132,8 +132,8 @@ const SearchAutocomplete: React.FC = () => {
     setSelectedIndex(-1);
     setSearchTerm('');
     
-    // Navigate to product listing page
-    navigate('productListing', { searchQuery: term });
+    // Navigate to search results page
+    navigate(`/search?q=${encodeURIComponent(term)}`);
   };
   
   const handleSuggestionClick = (suggestion: Suggestion) => {
@@ -149,17 +149,17 @@ const SearchAutocomplete: React.FC = () => {
     // Navigate based on suggestion type
     if (suggestion.type === 'category') {
       // For category suggestions, navigate to category page
-      const categorySlug = suggestion.action.replace('/products/', '');
-      navigate('category', { categoryName: categorySlug });
+      const categoryName = suggestion.action.split('/').pop() || '';
+      navigate(`/category/${encodeURIComponent(categoryName)}`);
     } else if (suggestion.type === 'action' && suggestion.action === '/browse/history') {
       // For browse history action
       // This would be implemented based on actual browsing history
       console.log('Resume browsing action');
     } else {
-      // For search suggestions, navigate to product listing
+      // For search suggestions, navigate to search results
       const searchParams = new URLSearchParams(suggestion.action.split('?')[1]);
       const query = searchParams.get('q') || '';
-      navigate('productListing', { searchQuery: query });
+      navigate(`/search?q=${encodeURIComponent(query)}`);
     }
   };
   
@@ -174,7 +174,7 @@ const SearchAutocomplete: React.FC = () => {
       type: 'search',
       text: `${searchTerm} - Search`,
       icon: 'search',
-      action: `/productListing?q=${encodeURIComponent(searchTerm)}`
+      action: `/search?q=${encodeURIComponent(searchTerm)}`
     });
     
     // Add category suggestions
@@ -187,7 +187,7 @@ const SearchAutocomplete: React.FC = () => {
         type: 'category',
         text: `${cat.name} - Category`,
         icon: 'category',
-        action: `/products/${encodeURIComponent(cat.name.toLowerCase())}`
+        action: `/category/${encodeURIComponent(cat.name.toLowerCase())}`
       });
     });
     
@@ -201,7 +201,7 @@ const SearchAutocomplete: React.FC = () => {
         type: 'recent',
         text: `${term} - Recent search`,
         icon: 'history',
-        action: `/productListing?q=${encodeURIComponent(term)}`
+        action: `/search?q=${encodeURIComponent(term)}`
       });
     });
     
@@ -215,7 +215,7 @@ const SearchAutocomplete: React.FC = () => {
         type: 'search',
         text: `${term} - Popular search`,
         icon: 'search',
-        action: `/productListing?q=${encodeURIComponent(term)}`
+        action: `/search?q=${encodeURIComponent(term)}`
       });
     });
     

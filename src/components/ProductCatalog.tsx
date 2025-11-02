@@ -11,6 +11,9 @@ interface ProductCatalogProps {
 }
 
 export function ProductCatalog({ searchTerm: propSearchTerm = "" }: ProductCatalogProps) {
+  // Removed excessive logging that was causing re-renders
+  // console.log('ProductCatalog rendered');
+  
   const [localSearchTerm, setLocalSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedBrand, setSelectedBrand] = useState("");
@@ -26,13 +29,14 @@ export function ProductCatalog({ searchTerm: propSearchTerm = "" }: ProductCatal
   const heroBanners = useQuery(api.heroBanners.getActiveHeroBanners) || [];
   const homepageData = useQuery(api.homepage.getHomepageData) || [];
   
+  // Remove excessive logging to reduce re-renders
   // Debug homepage data
-  console.log('Homepage sections loaded:', homepageData?.length || 0);
-  console.log('Homepage sections data:', homepageData);
+  // console.log('Homepage sections loaded:', homepageData?.length || 0);
+  // console.log('Homepage sections data:', homepageData);
 
-  // Debug: Check authentication state
+  // Debug: Check authentication state - only log when user changes
   const loggedInUser = useQuery(api.auth.loggedInUser);
-  console.log('Current user:', loggedInUser);
+  // console.log('Current user:', loggedInUser);
 
   // Navigation functions
   const goToPrevBanner = () => {
@@ -53,7 +57,7 @@ export function ProductCatalog({ searchTerm: propSearchTerm = "" }: ProductCatal
     }
   };
 
-  // Auto-rotate banner every 5 seconds
+  // Auto-rotate banner every 5 seconds - fix dependency array
   useEffect(() => {
     if (heroBanners.length > 1) {
       const interval = setInterval(() => {
@@ -61,12 +65,7 @@ export function ProductCatalog({ searchTerm: propSearchTerm = "" }: ProductCatal
       }, 5000);
       return () => clearInterval(interval);
     }
-  }, [heroBanners.length]);
-
-  // Reset animation when banner index changes
-  useEffect(() => {
-    // This will trigger a re-render of the progress bar, effectively resetting the animation
-  }, [currentBannerIndex]);
+  }, [heroBanners]); // Add proper dependency array
 
   const categories = useQuery(api.products.getCategories) || [];
   
@@ -81,7 +80,7 @@ export function ProductCatalog({ searchTerm: propSearchTerm = "" }: ProductCatal
 
   const searchResults = useQuery(api.products.searchProducts, 
     effectiveSearchTerm ? {
-      searchTerm: effectiveSearchTerm,
+      searchTerm: effectiveSearchTerm.toLowerCase().trim(),
       category: selectedCategory || undefined,
       paginationOpts: { numItems: 20, cursor: null },
     } : "skip"
@@ -93,25 +92,25 @@ export function ProductCatalog({ searchTerm: propSearchTerm = "" }: ProductCatal
   const addToWishlist = useMutation(api.wishlist.addToWishlist);
 
   const handleAddToCart = async (productId: string) => {
-    console.log('Attempting to add product to cart:', productId);
+    // console.log('Attempting to add product to cart:', productId);
     try {
       await addToCart({ productId: productId as any, quantity: 1 });
       toast.success("Added to cart!");
-      console.log('Successfully added to cart');
+      // console.log('Successfully added to cart');
     } catch (error: any) {
-      console.error('Add to cart error:', error);
+      // console.error('Add to cart error:', error);
       toast.error(error.message || "Failed to add to cart");
     }
   };
 
   const handleAddToWishlist = async (productId: string) => {
-    console.log('Attempting to add product to wishlist:', productId);
+    // console.log('Attempting to add product to wishlist:', productId);
     try {
       await addToWishlist({ productId: productId as any });
       toast.success("Added to wishlist!");
-      console.log('Successfully added to wishlist');
+      // console.log('Successfully added to wishlist');
     } catch (error: any) {
-      console.error('Add to wishlist error:', error);
+      // console.error('Add to wishlist error:', error);
       toast.error("Failed to add to wishlist");
     }
   };
@@ -267,9 +266,10 @@ export function ProductCatalog({ searchTerm: propSearchTerm = "" }: ProductCatal
       {/* Admin-Managed Homepage Sections */}
       {homepageData && homepageData.length > 0 ? (
         homepageData.map((section) => {
-          console.log('Rendering section:', section.title, 'with items:', section.items?.length || 0);
-          console.log('Section settings:', section.settings);
-          console.log('Section data:', section);
+          // Remove excessive logging to reduce re-renders
+          // console.log('Rendering section:', section.title, 'with items:', section.items?.length || 0);
+          // console.log('Section settings:', section.settings);
+          // console.log('Section data:', section);
           return (
             <div key={section._id}>
               <HomepageSection
@@ -287,9 +287,6 @@ export function ProductCatalog({ searchTerm: propSearchTerm = "" }: ProductCatal
             <div className="text-gray-400 text-4xl mb-2">🏠</div>
             <p className="text-gray-600">No homepage sections configured yet.</p>
             <p className="text-sm text-gray-500 mt-1">Admin can add sections from the dashboard.</p>
-            <div className="mt-4">
-              <p className="text-xs text-gray-400">Debug: homepageData length = {homepageData?.length || 0}</p>
-            </div>
           </div>
         </div>
       )}

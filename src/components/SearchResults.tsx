@@ -9,7 +9,6 @@ import { RecentlyViewedProducts } from "./RecentlyViewedProducts";
 import { ProductCard } from "./ProductCard";
 import { EnhancedProductCard } from "./EnhancedProductCard";
 import { HorizontalProductCard } from "./HorizontalProductCard";
-import { FlipkartStyleProductListing } from "./FlipkartStyleProductListing";
 
 interface SearchResultsProps {
   searchTerm: string;
@@ -41,7 +40,7 @@ export function SearchResults({ searchTerm }: SearchResultsProps) {
 
   // Get search results
   const searchResults = useQuery(api.products.searchProducts, {
-    searchTerm: localSearchTerm,
+    searchTerm: localSearchTerm.toLowerCase().trim(),
     paginationOpts: { numItems: itemsPerPage, cursor: null },
   });
 
@@ -249,6 +248,118 @@ export function SearchResults({ searchTerm }: SearchResultsProps) {
           )
         )}
       </>
+    );
+  };
+
+  // Product Detail View Component
+  const ProductDetailView = ({ product, onSelectProduct, onAddToCart, onAddToWishlist }: { product: any; onSelectProduct: (id: string) => void; onAddToCart: (id: string) => void; onAddToWishlist: (id: string) => void; }) => {
+    return (
+      <div 
+        className="bg-white rounded shadow-sm border border-gray-200 hover:shadow-md transition-shadow duration-200 p-3 cursor-pointer"
+        onClick={() => onSelectProduct(product._id)}
+      >
+        <div className="flex">
+          {/* Left: Image (25%) */}
+          <div className="w-1/4 pr-3 relative">
+            <div className="bg-gray-100 rounded flex items-center justify-center h-24 relative">
+              {product.imageUrls && product.imageUrls[0] ? (
+                <img 
+                  src={product.imageUrls[0]} 
+                  alt={product.name} 
+                  className="max-h-full max-w-full object-contain"
+                />
+              ) : (
+                <div className="text-gray-400">
+                  <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                </div>
+              )}
+              
+              {/* Discount Badge */}
+              {product.originalPrice && product.originalPrice > product.price && (
+                <div className="absolute top-1 left-1 bg-green-600 text-white text-xs font-bold px-1.5 py-0.5 rounded">
+                  {Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)}% off
+                </div>
+              )}
+            </div>
+          </div>
+          
+          {/* Center: Product Info (50%) */}
+          <div className="w-1/2 pr-3">
+            {/* Product Name */}
+            <h2 className="text-base font-medium text-gray-900 mb-1">{product.name}</h2>
+            
+            {/* Brand */}
+            <p className="text-xs text-gray-500 mb-1">{product.brand}</p>
+            
+            {/* Rating */}
+            <div className="flex items-center mb-1">
+              <div className="flex items-center">
+                {[...Array(5)].map((_, i) => (
+                  <svg
+                    key={i}
+                    className={`w-3 h-3 ${i < Math.floor(product.rating) ? 'text-yellow-400' : 'text-gray-300'}`}
+                    fill="currentColor"
+                    viewBox="0 0 20 20"
+                  >
+                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                  </svg>
+                ))}
+              </div>
+              <span className="text-xs text-gray-600 ml-1">
+                {product.reviewCount > 0 ? `(${product.reviewCount})` : 'No reviews'}
+              </span>
+            </div>
+            
+            {/* Key Specifications */}
+            <div className="text-xs text-gray-700 mb-2">
+              {product.specifications && Object.keys(product.specifications).slice(0, 3).map((key) => (
+                <div key={key} className="truncate">
+                  <span className="font-medium">{key}:</span> {Array.isArray(product.specifications![key]) ? product.specifications![key].join(', ') : product.specifications![key]}
+                </div>
+              ))}
+            </div>
+          </div>
+          
+          {/* Right: Pricing (25%) */}
+          <div className="w-1/4">
+            {/* Price Section */}
+            <div className="mb-2">
+              <div className="flex items-baseline">
+                <span className="text-lg font-bold text-gray-900">{formatPrice(product.price)}</span>
+                {product.originalPrice && product.originalPrice > product.price && (
+                  <span className="text-xs text-gray-500 line-through ml-1">{formatPrice(product.originalPrice)}</span>
+                )}
+              </div>
+            </div>
+            
+            {/* Action Buttons */}
+            <div className="space-y-1.5">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAddToCart(product._id);
+                }}
+                disabled={product.inventory === 0}
+                className={`w-full py-1 text-xs font-medium rounded transition-colors ${product.inventory === 0 ? "bg-gray-200 text-gray-500 cursor-not-allowed" : "bg-[#FF9800] text-white hover:bg-[#FB8C00] active:bg-[#F57C00]"}`}
+              >
+                {product.inventory === 0 ? "Out of Stock" : "Add to Cart"}
+              </button>
+              
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAddToWishlist(product._id);
+                }}
+                className="w-full py-1 text-xs font-medium rounded border border-gray-300 text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                Wishlist
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
     );
   };
 
@@ -954,11 +1065,14 @@ export function SearchResults({ searchTerm }: SearchResultsProps) {
               </div>
             ) : (
               <>
-                {/* Product Grid/List - Only Detailed View */}
-                <div className="">
-                  <FlipkartStyleProductListing 
-                    searchTerm={localSearchTerm} 
-                  />
+                {/* Product Detailed View - One product per row, compact design */}
+                <div className="space-y-3">
+                  {paginatedProducts.map((product) => (
+                    <ProductDetailView key={product._id} product={product} 
+                      onSelectProduct={setSelectedProductId}
+                      onAddToCart={handleAddToCart}
+                      onAddToWishlist={handleAddToWishlist} />
+                  ))}
                 </div>
                 
                 {/* Pagination */}

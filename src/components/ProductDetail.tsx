@@ -5,13 +5,17 @@ import { toast } from "sonner";
 import { formatPrice } from "../lib/utils";
 import { RecentlyViewedProducts } from "./RecentlyViewedProducts";
 import { addRecentlyViewedProduct, formatProductForStorage } from "../lib/recentlyViewed";
+import { useParams } from "react-router-dom";
 
 interface ProductDetailProps {
-  productId: string;
+  productId?: string;
   onBack: () => void;
 }
 
-export function ProductDetail({ productId, onBack }: ProductDetailProps) {
+export function ProductDetail({ productId: propProductId, onBack }: ProductDetailProps) {
+  const { productId: routeProductId } = useParams<{ productId: string }>();
+  const productId = propProductId || routeProductId || '';
+  
   const product = useQuery(api.products.getProduct, { productId: productId as any });
   const reviews = useQuery(api.reviews.getProductReviews, { productId: productId as any, limit: 10 });
   const isInWishlist = useQuery(api.wishlist.isInWishlist, { productId: productId as any });
@@ -100,7 +104,7 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
 
   return (
     <div className="bg-gray-50 min-h-screen">
-      {/* Breadcrumb Navigation */}
+      {/* Breadcrumb Navigation */ }
       <div className="bg-white border-b">
         <div className="max-w-7xl mx-auto px-4 py-3">
           <button
@@ -117,7 +121,7 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
 
       <div className="max-w-7xl mx-auto px-4 py-6">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Product Images - Flipkart Style */}
+          {/* Product Images - Flipkart Style */ }
           <div className="space-y-4">
             <div className="bg-white rounded-sm border">
               <div className="aspect-square bg-gray-50 relative p-8">
@@ -135,14 +139,14 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
                   </div>
                 )}
                 
-                {/* Discount Badge */}
+                {/* Discount Badge */ }
                 {product.originalPrice && product.originalPrice > product.price && (
                   <div className="absolute top-4 left-4 bg-green-600 text-white text-sm font-bold px-3 py-1 rounded">
                     {discountPercentage}% OFF
                   </div>
                 )}
                 
-                {/* Wishlist Button */}
+                {/* Wishlist Button */ }
                 <button
                   onClick={handleWishlistToggle}
                   className={`absolute top-4 right-4 p-2 rounded-full border-2 transition-colors ${
@@ -158,7 +162,7 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
               </div>
             </div>
             
-            {/* Thumbnail Images */}
+            {/* Thumbnail Images */ }
             {product.imageUrls && product.imageUrls.length > 1 && (
               <div className="flex gap-2 overflow-x-auto">
                 {product.imageUrls.map((url, index) => (
@@ -175,7 +179,7 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
               </div>
             )}
 
-            {/* Action Buttons - Mobile Only */}
+            {/* Action Buttons - Mobile Only */ }
             <div className="lg:hidden space-y-3">
               <div className="flex gap-3">
                 <button
@@ -197,16 +201,16 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
             </div>
           </div>
 
-          {/* Product Information - Flipkart Style */}
+          {/* Product Information - Flipkart Style */ }
           <div className="space-y-6">
             <div className="bg-white rounded-sm border p-6">
-              {/* Product Title and Brand */}
+              {/* Product Title and Brand */ }
               <div className="mb-4">
                 <h1 className="text-xl font-medium text-gray-900 mb-2 leading-6">{product.name}</h1>
                 <p className="text-sm text-gray-600">by {product.brand}</p>
               </div>
 
-              {/* Rating and Reviews */}
+              {/* Rating and Reviews */ }
               <div className="flex items-center gap-4 mb-4">
                 <div className="flex items-center gap-2">
                   <div className="flex items-center gap-1 bg-green-600 text-white px-2 py-1 rounded text-sm">
@@ -221,7 +225,7 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
                 </div>
               </div>
 
-              {/* Price Section - Flipkart Style */}
+              {/* Price Section - Flipkart Style */ }
               <div className="mb-6">
                 <div className="flex items-center gap-3 mb-2">
                   <span className="text-3xl font-medium text-gray-900">{formatPrice(product.price)}</span>
@@ -239,7 +243,7 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
                 </div>
               </div>
 
-              {/* Availability and Purchase Info */}
+              {/* Availability and Purchase Info */ }
               <div className="space-y-3 mb-6">
                 <div className="flex items-center gap-2">
                   {product.inventory > 0 ? (
@@ -265,7 +269,7 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
                 )}
               </div>
 
-              {/* Size Selection for Clothing Products */}
+              {/* Size Selection for Clothing Products */ }
               {product.category === "Clothing" && product.sizeOptions && product.sizeOptions.length > 0 && (
                 <div className="mb-6">
                   <div className="flex items-center gap-4 mb-3">
@@ -310,7 +314,7 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
                 </div>
               )}
 
-              {/* Quantity Selector */}
+              {/* Quantity Selector */ }
               <div className="mb-6">
                 <div className="flex items-center gap-4">
                   <span className="text-sm font-medium text-gray-700">Quantity:</span>
@@ -350,7 +354,7 @@ export function ProductDetail({ productId, onBack }: ProductDetailProps) {
                 </div>
               </div>
 
-              {/* Action Buttons - Desktop */}
+              {/* Action Buttons - Desktop */ }
               <div className="hidden lg:block space-y-3">
                 <div className="flex gap-3">
                   <button

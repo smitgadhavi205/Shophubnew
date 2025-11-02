@@ -46,7 +46,7 @@ const applicationTables = {
     rating: v.number(),
     reviewCount: v.number(),
     purchaseCount: v.optional(v.number()),
-    searchableText: v.string(),
+    searchableText: v.optional(v.string()),
   })
     .index("by_category", ["category"])
     .index("by_brand", ["brand"])
@@ -216,17 +216,17 @@ const applicationTables = {
       isAdmin: v.boolean(),
     })),
     // New fields for enhanced support system
-    ticketNumber: v.string(), // Unique auto-generated ticket number
+    ticketNumber: v.optional(v.string()), // Unique auto-generated ticket number
     categoryId: v.optional(v.id("ticketCategories")), // Category reference
     satisfactionRating: v.optional(v.number()), // 1-5 star rating
     satisfactionFeedback: v.optional(v.string()), // Optional feedback text
-    createdAt: v.number(), // Ticket creation timestamp
-    updatedAt: v.number(), // Last updated timestamp
+    createdAt: v.optional(v.number()), // Ticket creation timestamp
+    updatedAt: v.optional(v.number()), // Last updated timestamp
     resolvedAt: v.optional(v.number()), // When ticket was resolved
     closedAt: v.optional(v.number()), // When ticket was closed
     slaDeadline: v.optional(v.number()), // SLA deadline timestamp
-    isRead: v.boolean(), // Whether ticket has been read
-    tags: v.array(v.string()), // Tags for categorization
+    isRead: v.optional(v.boolean()), // Whether ticket has been read
+    tags: v.optional(v.array(v.string())), // Tags for categorization
   })
     .index("by_user", ["userId"])
     .index("by_status", ["status"])
@@ -444,6 +444,14 @@ const applicationTables = {
   })
     .index("by_section", ["sectionId"])
     .index("by_section_order", ["sectionId", "displayOrder"]),
+
+  // Analytics reset tracking
+  analyticsResets: defineTable({
+    timestamp: v.number(),
+    performedBy: v.string(),
+    note: v.optional(v.string()),
+  })
+    .index("by_timestamp", ["timestamp"]),
 };
 
 export default defineSchema({

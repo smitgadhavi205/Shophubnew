@@ -1,6 +1,7 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
+import { normalizeSearchTerm } from "./cacheUtils";
 
 // Get all products with pagination and filters
 export const getProducts = query({
@@ -89,14 +90,17 @@ export const searchProducts = query({
     paginationOpts: paginationOptsValidator,
   },
   handler: async (ctx, args) => {
+    // Normalize search term to improve cache hit rate
+    const normalizedSearchTerm = normalizeSearchTerm(args.searchTerm);
+    
     // Split the search term into individual words for better matching
-    const searchTerms = args.searchTerm.toLowerCase().trim().split(/\s+/);
+    const searchTerms = normalizedSearchTerm.split(/\s+/);
     
     // Create a more comprehensive search by searching multiple fields explicitly
     const results = await ctx.db
       .query("products")
       .withSearchIndex("search_products", (q) => {
-        let search = q.search("searchableText", args.searchTerm.toLowerCase());
+        let search = q.search("searchableText", normalizedSearchTerm);
         if (args.category) {
           search = search.eq("category", args.category);
         }

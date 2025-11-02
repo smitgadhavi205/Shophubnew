@@ -17,6 +17,8 @@ import type * as MobileOTP from "../MobileOTP.js";
 import type * as ResendOTPPasswordReset from "../ResendOTPPasswordReset.js";
 import type * as admin from "../admin.js";
 import type * as auth from "../auth.js";
+import type * as cacheMonitoring from "../cacheMonitoring.js";
+import type * as cacheUtils from "../cacheUtils.js";
 import type * as cart from "../cart.js";
 import type * as categories from "../categories.js";
 import type * as emailSubscriptions from "../emailSubscriptions.js";
@@ -51,6 +53,8 @@ declare const fullApi: ApiFromModules<{
   ResendOTPPasswordReset: typeof ResendOTPPasswordReset;
   admin: typeof admin;
   auth: typeof auth;
+  cacheMonitoring: typeof cacheMonitoring;
+  cacheUtils: typeof cacheUtils;
   cart: typeof cart;
   categories: typeof categories;
   emailSubscriptions: typeof emailSubscriptions;

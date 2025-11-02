@@ -88,6 +88,30 @@ export const getAnalytics = query({
   },
 });
 
+// Reset analytics data
+export const resetAnalytics = mutation({
+  args: {},
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+    
+    // Create a reset event record
+    const resetEvent = {
+      timestamp: Date.now(),
+      performedBy: "admin",
+      note: "Analytics reset requested by admin"
+    };
+    
+    // Insert the reset event record
+    await ctx.db.insert("analyticsResets", resetEvent);
+    
+    return { 
+      success: true, 
+      message: "Analytics reset recorded successfully",
+      resetTime: resetEvent.timestamp
+    };
+  },
+});
+
 // Get all products for admin
 export const getAllProducts = query({
   args: {},

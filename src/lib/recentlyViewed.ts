@@ -14,7 +14,7 @@ interface RecentlyViewedProduct {
 }
 
 const RECENTLY_VIEWED_KEY = 'recentlyViewedProducts';
-const MAX_RECENTLY_VIEWED = 5;
+const MAX_RECENTLY_VIEWED = 15;
 
 // Get recently viewed products from localStorage
 export const getRecentlyViewedFromStorage = (): RecentlyViewedProduct[] => {

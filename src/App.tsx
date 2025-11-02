@@ -17,6 +17,15 @@ import { SearchResults } from "./components/SearchResults";
 import { ProductListing } from "./components/ProductListing";
 import { AuthModal } from "./components/AuthModal";
 import { ProductDetail } from "./components/ProductDetail";
+import RoutingTest from "./components/RoutingTest";
+import TestComponent from "./components/TestComponent";
+import { 
+  Routes, 
+  Route, 
+  useNavigate as useReactRouterNavigate, 
+  useLocation,
+  Navigate
+} from "react-router-dom";
 
 import React from "react";
 
@@ -33,55 +42,205 @@ export const NavigationContext = React.createContext<{
 // Custom hook for navigation
 export const useNavigate = () => {
   const context = React.useContext(NavigationContext);
+  const routerNavigate = useReactRouterNavigate();
+  
   if (!context) {
     throw new Error('useNavigate must be used within a NavigationProvider');
   }
-  return (view: 'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product' | 'productListing', params?: { searchTerm?: string; categoryName?: string; searchQuery?: string; productId?: string }) => {
-    context.setCurrentView(view);
-    if (params?.searchTerm !== undefined) {
-      context.setSearchTerm(params.searchTerm);
-    }
-    if (params?.categoryName !== undefined) {
-      context.setSelectedCategory(params.categoryName);
-    }
-    if (params?.searchQuery !== undefined) {
-      context.setSearchQuery(params.searchQuery);
-    }
-    if (params?.productId !== undefined) {
-      context.setSelectedProductId(params.productId);
+  
+  return {
+    // Internal navigation (same tab)
+    to: (view: 'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product' | 'productListing', params?: { searchTerm?: string; categoryName?: string; searchQuery?: string; productId?: string }) => {
+      context.setCurrentView(view);
+      if (params?.searchTerm !== undefined) {
+        context.setSearchTerm(params.searchTerm);
+      }
+      if (params?.categoryName !== undefined) {
+        context.setSelectedCategory(params.categoryName);
+      }
+      if (params?.searchQuery !== undefined) {
+        context.setSearchQuery(params.searchQuery);
+      }
+      if (params?.productId !== undefined) {
+        context.setSelectedProductId(params.productId);
+      }
+      
+      // Update URL based on view to match Amazon.com structure
+      switch (view) {
+        case 'catalog':
+          routerNavigate('/');
+          break;
+        case 'cart':
+          routerNavigate('/cart');
+          break;
+        case 'profile':
+          routerNavigate('/profile');
+          break;
+        case 'orders':
+          routerNavigate('/orders');
+          break;
+        case 'wishlist':
+          routerNavigate('/wishlist');
+          break;
+        case 'admin':
+          routerNavigate('/admindashboard');
+          break;
+        case 'support':
+          routerNavigate('/support');
+          break;
+        case 'category':
+          if (params?.categoryName) {
+            routerNavigate(`/category/${params.categoryName}`);
+          } else {
+            routerNavigate('/');
+          }
+          break;
+        case 'search':
+          routerNavigate('/search');
+          break;
+        case 'product':
+          if (params?.productId) {
+            routerNavigate(`/product/${params.productId}`);
+          } else {
+            routerNavigate('/');
+          }
+          break;
+        case 'productListing':
+          routerNavigate('/products');
+          break;
+        default:
+          routerNavigate('/');
+      }
+    },
+    
+    // External navigation (new tab)
+    toNewTab: (view: 'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product' | 'productListing', params?: { searchTerm?: string; categoryName?: string; searchQuery?: string; productId?: string }) => {
+      // Generate URL based on view to match Amazon.com structure
+      let url = '';
+      switch (view) {
+        case 'catalog':
+          url = '/';
+          break;
+        case 'cart':
+          url = '/cart';
+          break;
+        case 'profile':
+          url = '/profile';
+          break;
+        case 'orders':
+          url = '/orders';
+          break;
+        case 'wishlist':
+          url = '/wishlist';
+          break;
+        case 'admin':
+          url = '/admindashboard';
+          break;
+        case 'support':
+          url = '/support';
+          break;
+        case 'category':
+          if (params?.categoryName) {
+            url = `/category/${params.categoryName}`;
+          } else {
+            url = '/';
+          }
+          break;
+        case 'search':
+          url = '/search';
+          break;
+        case 'product':
+          if (params?.productId) {
+            url = `/product/${params.productId}`;
+          } else {
+            url = '/';
+          }
+          break;
+        case 'productListing':
+          url = '/products';
+          break;
+        default:
+          url = '/';
+      }
+      
+      // Open in new tab with full URL
+      const fullUrl = `${window.location.origin}${url}`;
+      window.open(fullUrl, '_blank');
     }
   };
 };
 
-export default function App() {
-  const [currentView, setCurrentView] = useState<'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product' | 'productListing'>('catalog');
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
+// Create a separate component for the admin dashboard route that handles loading states
+const AdminDashboardRoute: React.FC = () => {
+  const isUserAdmin = useQuery(api.userProfile.isAdmin);
+  const navigate = useReactRouterNavigate();
+  
+  // If we don't have the admin status yet, show a loading state
+  if (isUserAdmin === undefined) {
+    return (
+      <div className="flex justify-center items-center min-h-screen">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
+      </div>
+    );
+  }
+  
+  // If user is admin, show the dashboard
+  if (isUserAdmin === true) {
+    return <AdminDashboard />;
+  }
+  
+  // If user is not admin, redirect to home
+  navigate('/');
+  return null;
+};
+
+// Create a separate component for the app content to ensure proper context provider setup
+const AppContent: React.FC<{
+  currentView: 'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product' | 'productListing';
+  setCurrentView: React.Dispatch<React.SetStateAction<'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product' | 'productListing'>>;
+  searchTerm: string;
+  setSearchTerm: React.Dispatch<React.SetStateAction<string>>;
+  selectedCategory: string | null;
+  setSelectedCategory: React.Dispatch<React.SetStateAction<string | null>>;
+  selectedProductId: string | null;
+  setSelectedProductId: React.Dispatch<React.SetStateAction<string | null>>;
+  searchQuery: string;
+  setSearchQuery: React.Dispatch<React.SetStateAction<string>>;
+}> = ({ 
+  currentView, 
+  setCurrentView, 
+  searchTerm, 
+  setSearchTerm, 
+  selectedCategory, 
+  setSelectedCategory, 
+  selectedProductId, 
+  setSelectedProductId, 
+  searchQuery, 
+  setSearchQuery 
+}) => {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalView, setAuthModalView] = useState<'signIn' | 'signUp'>('signIn');
   const loggedInUser = useQuery(api.auth.loggedInUser);
   const userProfile = useQuery(api.userProfile.getUserProfile);
   const isUserAdmin = useQuery(api.userProfile.isAdmin);
   const cartTotal = useQuery(api.cart.getCartTotal);
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const isAdmin = isUserAdmin === true;
   
   // Handle navigation to support page from footer and category navigation
   useEffect(() => {
     const handleNavigateToSupport = () => {
-      setCurrentView('support');
+      navigate.to('support');
     };
     
     const handleNavigateToCategory = (event: CustomEvent) => {
-      setSelectedCategory(event.detail);
-      setCurrentView('category');
+      navigate.to('category', { categoryName: event.detail });
     };
     
     const handleNavigateToProduct = (event: CustomEvent) => {
-      setSelectedProductId(event.detail);
-      setCurrentView('product');
+      navigate.to('product', { productId: event.detail });
     };
     
     // Handle opening auth modal from child components
@@ -103,16 +262,68 @@ export default function App() {
     };
   }, []);
 
+  // Sync currentView with URL changes
+  useEffect(() => {
+    const path = location.pathname;
+    
+    if (path === '/' || path === '/products') {
+      setCurrentView('catalog');
+      setSelectedCategory(null);
+      setSelectedProductId(null);
+    } else if (path === '/cart') {
+      setCurrentView('cart');
+      setSelectedCategory(null);
+      setSelectedProductId(null);
+    } else if (path === '/profile') {
+      setCurrentView('profile');
+      setSelectedCategory(null);
+      setSelectedProductId(null);
+    } else if (path === '/orders') {
+      setCurrentView('orders');
+      setSelectedCategory(null);
+      setSelectedProductId(null);
+    } else if (path === '/wishlist') {
+      setCurrentView('wishlist');
+      setSelectedCategory(null);
+      setSelectedProductId(null);
+    } else if (path === '/admindashboard') {
+      if (isAdmin) {
+        setCurrentView('admin');
+      } else {
+        // Redirect non-admin users to home
+        navigate.to('catalog');
+      }
+      setSelectedCategory(null);
+      setSelectedProductId(null);
+    } else if (path === '/support') {
+      setCurrentView('support');
+      setSelectedCategory(null);
+      setSelectedProductId(null);
+    } else if (path.startsWith('/category/')) {
+      const categoryName = path.split('/')[2];
+      setCurrentView('category');
+      setSelectedCategory(categoryName);
+      setSelectedProductId(null);
+    } else if (path.startsWith('/product/')) {
+      const productId = path.split('/')[2];
+      setCurrentView('product');
+      setSelectedProductId(productId);
+      setSelectedCategory(null);
+    } else if (path === '/search') {
+      setCurrentView('search');
+      setSelectedCategory(null);
+      setSelectedProductId(null);
+    } else {
+      // Default to catalog for unknown routes
+      setCurrentView('catalog');
+      setSelectedCategory(null);
+      setSelectedProductId(null);
+    }
+  }, [location, isAdmin, setCurrentView, setSelectedCategory, setSelectedProductId]);
+
   return (
-    <NavigationContext.Provider value={{ 
-      currentView, 
-      setCurrentView: setCurrentView as React.Dispatch<React.SetStateAction<'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product' | 'productListing'>>, 
-      setSearchTerm, 
-      setSelectedCategory, 
-      setSelectedProductId, 
-      setSearchQuery 
-    }}>
     <div className="min-h-screen flex flex-col bg-gray-50">
+      {/* <DebugRender /> */}
       {/* Main Header - Flipkart Style */}
       <header className="sticky top-0 z-50 bg-[#2874f0] shadow-lg">
         <div className="max-w-7xl mx-auto px-4">
@@ -121,10 +332,7 @@ export default function App() {
             <div className="flex items-center gap-6">
               <h1 
                 className="text-white text-xl font-bold cursor-pointer flex items-center gap-2"
-                onClick={() => {
-                  setCurrentView('catalog');
-                  setSelectedCategory(null);
-                }}
+                onClick={() => navigate.to('catalog')}
               >
                 <svg className="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M12 2L2 7v10c0 5.55 3.84 10 9 11 1.06-.02 2.06-.23 3-.64-.94.41-1.94.62-3 .64-5.16-1-9-5.45-9-11V7l10-5z"/>
@@ -138,7 +346,7 @@ export default function App() {
               <Authenticated>
                 {/* User Profile Button */}
                 <button
-                  onClick={() => setCurrentView('profile')}
+                  onClick={() => navigate.to('profile')}
                   className="flex items-center gap-1 text-white text-sm font-medium hover:bg-blue-600 px-2 py-1 rounded transition-colors"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -165,7 +373,7 @@ export default function App() {
                       {/* Admin Dashboard Link - Only show for admins */}
                       {isAdmin && (
                         <button
-                          onClick={() => setCurrentView('admin')}
+                          onClick={() => navigate.to('admin')}
                           className="flex items-center gap-3 w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors font-medium"
                         >
                           <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
@@ -175,7 +383,7 @@ export default function App() {
                         </button>
                       )}
                       <button
-                        onClick={() => setCurrentView('wishlist')}
+                        onClick={() => navigate.to('wishlist')}
                         className="flex items-center gap-3 w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
                       >
                         <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
@@ -184,7 +392,7 @@ export default function App() {
                         Wishlist
                       </button>
                       <button
-                        onClick={() => setCurrentView('catalog')}
+                        onClick={() => navigate.to('catalog')}
                         className="flex items-center gap-3 w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
                       >
                         <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
@@ -193,7 +401,7 @@ export default function App() {
                         Products
                       </button>
                       <button
-                        onClick={() => setCurrentView('orders')}
+                        onClick={() => navigate.to('orders')}
                         className="flex items-center gap-3 w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
                       >
                         <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
@@ -202,7 +410,7 @@ export default function App() {
                         Orders
                       </button>
                       <button
-                        onClick={() => setCurrentView('support')}
+                        onClick={() => navigate.to('support')}
                         className="flex items-center gap-3 w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
                       >
                         <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
@@ -220,7 +428,7 @@ export default function App() {
 
                 {/* Cart */}
                 <button
-                  onClick={() => setCurrentView('cart')}
+                  onClick={() => navigate.toNewTab('cart')}
                   className="flex items-center gap-2 text-white text-sm font-medium hover:bg-blue-600 px-2 py-1 rounded transition-colors"
                 >
                   <div className="relative">
@@ -308,45 +516,21 @@ export default function App() {
       
       {/* Main Content */}
       <main className="flex-grow">
-        {currentView === 'catalog' && (
-          <ProductCatalog searchTerm={searchQuery} />
-        )}
-        
-        {currentView === 'cart' && <Cart />}
-        
-        {currentView === 'profile' && <UserProfile />}
-        
-        {currentView === 'orders' && <OrderHistory />}
-        
-        {currentView === 'wishlist' && <Wishlist />}
-        
-        {currentView === 'admin' && isAdmin && <AdminDashboard />}
-        
-        {currentView === 'support' && <EnhancedSupport />}
-        
-        {currentView === 'category' && selectedCategory && (
-          <CategoryPage 
-            categoryName={selectedCategory} 
-            onBack={() => setCurrentView('catalog')} 
-          />
-        )}
-        
-        {currentView === 'search' && (
-          <SearchResults searchTerm={searchQuery} />
-        )}
-        
-        {currentView === 'productListing' && (
-          <ProductListing searchTerm={searchQuery} />
-        )}
-        
-        {currentView === 'product' && selectedProductId && (
-          <ProductDetail 
-            productId={selectedProductId} 
-            onBack={() => setCurrentView('catalog')} 
-          />
-        )}
-        
-
+        <Routes>
+          <Route path="/" element={<ProductCatalog searchTerm={searchQuery} />} />
+          <Route path="/products" element={<ProductCatalog searchTerm={searchQuery} />} />
+          <Route path="/cart" element={<Cart />} />
+          <Route path="/profile" element={<UserProfile />} />
+          <Route path="/orders" element={<OrderHistory />} />
+          <Route path="/wishlist" element={<Wishlist />} />
+          <Route path="/admindashboard" element={<AdminDashboardRoute />} />
+          <Route path="/support" element={<EnhancedSupport />} />
+          <Route path="/category/:categoryName" element={<CategoryPage onBack={() => navigate.to('catalog')} />} />
+          <Route path="/search" element={<SearchResults searchTerm={searchQuery} />} />
+          <Route path="/product/:productId" element={<ProductDetail onBack={() => navigate.to('catalog')} />} />
+          <Route path="/routing-test" element={<RoutingTest />} />
+          <Route path="*" element={<ProductCatalog searchTerm={searchQuery} />} />
+        </Routes>
       </main>
       
       {/* Footer */}
@@ -369,6 +553,37 @@ export default function App() {
         }}
       />
     </div>
+  );
+};
+
+export default function App() {
+  const [currentView, setCurrentView] = useState<'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product' | 'productListing'>('catalog');
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  return (
+    <NavigationContext.Provider value={{ 
+      currentView, 
+      setCurrentView: setCurrentView as React.Dispatch<React.SetStateAction<'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product' | 'productListing'>>, 
+      setSearchTerm, 
+      setSelectedCategory, 
+      setSelectedProductId, 
+      setSearchQuery 
+    }}>
+      <AppContent 
+        currentView={currentView}
+        setCurrentView={setCurrentView}
+        searchTerm={searchTerm}
+        setSearchTerm={setSearchTerm}
+        selectedCategory={selectedCategory}
+        setSelectedCategory={setSelectedCategory}
+        selectedProductId={selectedProductId}
+        setSelectedProductId={setSelectedProductId}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+      />
     </NavigationContext.Provider>
   );
 }

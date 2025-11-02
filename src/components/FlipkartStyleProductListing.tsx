@@ -150,13 +150,13 @@ export function FlipkartStyleProductListing({ searchTerm = "", category = "" }: 
     
     return (
       <div 
-        className="bg-white rounded shadow-sm border border-gray-200 hover:shadow-md transition-shadow duration-200 p-3"
+        className="bg-white rounded shadow-sm border border-gray-200 hover:shadow-md transition-shadow duration-200 p-2"
         onClick={() => setSelectedProductId(product._id)}
       >
         <div className="flex">
           {/* Left: Image (30%) with Wishlist Symbol */}
-          <div className="w-2/5 pr-4 relative">
-            <div className="bg-gray-100 rounded flex items-center justify-center h-32 relative">
+          <div className="w-2/5 pr-3 relative">
+            <div className="bg-gray-100 rounded flex items-center justify-center h-28 relative">
               {/* Wishlist Symbol on Image */}
               <button
                 onClick={(e) => handleWishlistToggle(product._id, e)}
@@ -188,12 +188,12 @@ export function FlipkartStyleProductListing({ searchTerm = "", category = "" }: 
           </div>
           
           {/* Center: Specifications (50%) */}
-          <div className="w-3/5 pr-4">
+          <div className="w-3/5 pr-3">
             {/* Product Name */}
-            <h2 className="text-base font-medium text-gray-900 mb-1">{product.name}</h2>
+            <h2 className="text-base font-medium text-gray-900 mb-0.5">{product.name}</h2>
             
             {/* Rating */}
-            <div className="flex items-center mb-2">
+            <div className="flex items-center mb-1">
               {renderStarRating(product.rating)}
               <span className="text-xs text-gray-600 ml-2">
                 {product.reviewCount > 0 ? `${product.reviewCount} Ratings & ${product.reviewCount > 100 ? Math.floor(product.reviewCount/10) : product.reviewCount} Reviews` : 'No reviews yet'}
@@ -201,7 +201,7 @@ export function FlipkartStyleProductListing({ searchTerm = "", category = "" }: 
             </div>
             
             {/* Key Specifications */}
-            <ul className="space-y-1 text-xs text-gray-700 mb-2">
+            <ul className="space-y-1 text-xs text-gray-700 mb-1.5">
               {product.specifications && Object.keys(product.specifications).slice(0, 5).map((key) => (
                 <li key={key} className="flex items-start">
                   <span className="text-gray-400 mr-1">•</span>

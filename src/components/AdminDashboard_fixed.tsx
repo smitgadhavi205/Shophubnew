@@ -12,6 +12,9 @@ import { formatPrice } from "../lib/utils";
 type AdminView = 'overview' | 'products' | 'categories' | 'orders' | 'customers' | 'support' | 'heroBanners' | 'homepage' | 'enhancedHomepage';
 
 export function AdminDashboard() {
+  // Remove excessive logging
+  // console.log('AdminDashboard rendered');
+  
   const [activeView, setActiveView] = useState<AdminView>('overview');
   const [selectedProduct, setSelectedProduct] = useState<string | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<string | null>(null);
@@ -38,6 +41,11 @@ export function AdminDashboard() {
 
   return (
     <div className="min-h-screen bg-gray-50">
+      {/* Remove debug CSS test to reduce visual clutter */}
+      {/* <div style={{ backgroundColor: "blue", color: "white", padding: "10px", margin: "10px" }}>
+        Admin Dashboard CSS Test: If you can see this blue box, CSS is working!
+      </div> */}
+      
       <div className="fixed inset-y-0 left-0 w-64 bg-white shadow-lg">
         <div className="flex items-center justify-center h-16 border-b border-gray-200">
           <h1 className="text-xl font-bold text-gray-900">Admin Dashboard</h1>

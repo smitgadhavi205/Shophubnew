@@ -72,6 +72,7 @@ export const seedProducts = mutation({
         rating: 0,
         reviewCount: 0,
         purchaseCount: 0,
+        searchableText: "iPhone 15 Pro Apple Electronics smartphone apple premium Natural Titanium Titanium 6.1 inches 187g".toLowerCase(),
       },
       {
         name: "Samsung Galaxy S24 Ultra",
@@ -93,6 +94,7 @@ export const seedProducts = mutation({
         rating: 0,
         reviewCount: 0,
         purchaseCount: 0,
+        searchableText: "Samsung Galaxy S24 Ultra Samsung Electronics smartphone samsung android Titanium Black Titanium 6.8 inches 232g".toLowerCase(),
       },
       {
         name: "MacBook Air M3",
@@ -114,6 +116,7 @@ export const seedProducts = mutation({
         rating: 0,
         reviewCount: 0,
         purchaseCount: 0,
+        searchableText: "MacBook Air M3 Apple Electronics laptop apple ultrabook Space Gray Aluminum 13.6 inches 1.24kg".toLowerCase(),
       },
       {
         name: "Air Max Revolution",
@@ -135,6 +138,7 @@ export const seedProducts = mutation({
         rating: 0,
         reviewCount: 0,
         purchaseCount: 0,
+        searchableText: "Air Max Revolution Nike Footwear running athletic comfort breathable cushioned Black/White Mesh and synthetic leather 285g Machine washable air dry recommended".toLowerCase(),
       },
       {
         name: "Levi's 501 Original Jeans",
@@ -156,6 +160,7 @@ export const seedProducts = mutation({
         rating: 0,
         reviewCount: 0,
         purchaseCount: 0,
+        searchableText: "Levi's 501 Original Jeans Levi's Clothing jeans denim classic Dark Blue 100% Cotton 32x32 500g".toLowerCase(),
       },
       {
         name: "KitchenAid Stand Mixer",
@@ -177,6 +182,7 @@ export const seedProducts = mutation({
         rating: 0,
         reviewCount: 0,
         purchaseCount: 0,
+        searchableText: "KitchenAid Stand Mixer KitchenAid Home & Garden kitchen mixer baking Empire Red Die-cast Metal 14.2 x 8.7 x 14 inches 10.9kg".toLowerCase(),
       },
       {
         name: "The Great Gatsby",
@@ -198,6 +204,52 @@ export const seedProducts = mutation({
         rating: 0,
         reviewCount: 0,
         purchaseCount: 0,
+        searchableText: "The Great Gatsby Scribner Books book classic literature Multi Paper 5.5 x 8.2 inches 200g".toLowerCase(),
+      },
+      {
+        name: "Nike Air Max 270",
+        description: "Iconic Air Max cushioning with a lightweight upper",
+        price: 150,
+        originalPrice: 170,
+        category: "Footwear",
+        brand: "Nike",
+        images: [],
+        specifications: {
+          weight: "315g",
+          dimensions: "12 x 8 x 5 inches",
+          color: "Black/White",
+          material: "Synthetic/Mesh",
+          size: "US 8-12",
+        },
+        inventory: 50,
+        isActive: true,
+        tags: ["running", "air", "cushioning", "sneakers"],
+        rating: 0,
+        reviewCount: 0,
+        purchaseCount: 0,
+        searchableText: "Nike Air Max 270 Nike Footwear running air cushioning sneakers Black/White Synthetic/Mesh US 8-12".toLowerCase(),
+      },
+      {
+        name: "Apple iPhone 14 Pro",
+        description: "Flagship smartphone with A16 Bionic chip and Dynamic Island",
+        price: 999,
+        originalPrice: 1099,
+        category: "Electronics",
+        brand: "Apple",
+        images: [],
+        specifications: {
+          weight: "206g",
+          dimensions: "147.5 x 71.5 x 7.85 mm",
+          color: "Space Black",
+          material: "Glass/Aluminum",
+        },
+        inventory: 25,
+        isActive: true,
+        tags: ["smartphone", "ios", "camera", "5g"],
+        rating: 0,
+        reviewCount: 0,
+        purchaseCount: 0,
+        searchableText: "Apple iPhone 14 Pro Apple Electronics smartphone ios camera 5g Space Black Glass/Aluminum".toLowerCase(),
       },
       {
         name: "Sony WH-1000XM5 Headphones",
@@ -219,6 +271,7 @@ export const seedProducts = mutation({
         rating: 0,
         reviewCount: 0,
         purchaseCount: 0,
+        searchableText: "Sony WH-1000XM5 Headphones Sony Electronics headphones wireless noise-canceling Black Plastic/Metal".toLowerCase(),
       },
       {
         name: "Adidas Ultraboost 22",
@@ -240,6 +293,7 @@ export const seedProducts = mutation({
         rating: 0,
         reviewCount: 0,
         purchaseCount: 0,
+        searchableText: "Adidas Ultraboost 22 Adidas Footwear running boost performance lightweight Core Black Primeknit textile Hand wash recommended, air dry".toLowerCase(),
       },
       {
         name: "Converse Chuck Taylor All Star",
@@ -261,6 +315,7 @@ export const seedProducts = mutation({
         rating: 0,
         reviewCount: 0,
         purchaseCount: 0,
+        searchableText: "Converse Chuck Taylor All Star Converse Footwear casual classic canvas lifestyle White Canvas Spot clean only".toLowerCase(),
       },
     ];
 
@@ -357,5 +412,53 @@ export const resetProductStats = mutation({
     }
     
     return `Reset ${updateCount} products to fresh state (0 ratings, 0 purchase counts)`;
+  },
+});
+
+// Clear all products from the database
+export const clearAllProducts = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const products = await ctx.db.query("products").collect();
+    
+    let deleteCount = 0;
+    for (const product of products) {
+      await ctx.db.delete(product._id);
+      deleteCount++;
+    }
+    
+    return `Deleted ${deleteCount} products`;
+  },
+});
+
+// Clear all categories from the database
+export const clearAllCategories = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const categories = await ctx.db.query("categories").collect();
+    
+    let deleteCount = 0;
+    for (const category of categories) {
+      await ctx.db.delete(category._id);
+      deleteCount++;
+    }
+    
+    return `Deleted ${deleteCount} categories`;
+  },
+});
+
+// Clear all data and re-seed
+export const resetAndSeedAll = mutation({
+  args: {},
+  handler: async (ctx) => {
+    // Clear existing data
+    await ctx.runMutation(api.seed.clearAllProducts, {});
+    await ctx.runMutation(api.seed.clearAllCategories, {});
+    
+    // Re-seed all data
+    await ctx.runMutation(api.seed.seedCategories, {});
+    await ctx.runMutation(api.seed.seedProducts, {});
+    
+    return "Database cleared and re-seeded successfully";
   },
 });

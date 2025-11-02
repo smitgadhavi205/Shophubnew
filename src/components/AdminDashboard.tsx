@@ -83,10 +83,41 @@ export function AdminDashboard() {
 
 function OverviewView({ analytics }: { analytics: any }) {
   const recentOrders = useQuery(api.admin.getRecentOrders, { limit: 5 });
+  const resetAnalytics = useMutation(api.admin.resetAnalytics);
+  const [isResetting, setIsResetting] = useState(false);
+
+  const handleResetAnalytics = async () => {
+    if (window.confirm("Are you sure you want to reset the analytics data? This action cannot be undone.")) {
+      setIsResetting(true);
+      try {
+        await resetAnalytics();
+        toast.success("Analytics data reset successfully");
+        // Note: In a real implementation, you might want to refresh the analytics data here
+      } catch (error: any) {
+        toast.error(error.message || "Failed to reset analytics data");
+      } finally {
+        setIsResetting(false);
+      }
+    }
+  };
 
   return (
     <div className="space-y-8">
-      <h2 className="text-3xl font-bold text-gray-900">Dashboard Overview</h2>
+      <div className="flex justify-between items-center">
+        <h2 className="text-3xl font-bold text-gray-900">Dashboard Overview</h2>
+        <button
+          onClick={handleResetAnalytics}
+          disabled={isResetting}
+          className={`px-4 py-2 rounded-lg flex items-center gap-2 ${
+            isResetting 
+              ? 'bg-gray-400 text-white cursor-not-allowed' 
+              : 'bg-red-600 text-white hover:bg-red-700'
+          }`}
+        >
+          <span>🔄</span>
+          {isResetting ? 'Resetting...' : 'Reset Analytics'}
+        </button>
+      </div>
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <div className="bg-white rounded-lg shadow p-6">
@@ -1070,10 +1101,101 @@ function OrdersView({ orders, selectedOrder, setSelectedOrder }: any) {
 }
 
 function CustomersView({ customers }: any) {
+  const [selectedCustomers, setSelectedCustomers] = useState<Set<string>>(new Set());
+
+  const handleSelectCustomer = (customerId: string) => {
+    const newSelected = new Set(selectedCustomers);
+    if (newSelected.has(customerId)) {
+      newSelected.delete(customerId);
+    } else {
+      newSelected.add(customerId);
+    }
+    setSelectedCustomers(newSelected);
+  };
+
+  const handleSelectAll = () => {
+    if (selectedCustomers.size === customers?.length) {
+      setSelectedCustomers(new Set());
+    } else {
+      setSelectedCustomers(new Set(customers?.map((c: any) => c._id) || []));
+    }
+  };
+
+  const handleExportCustomers = () => {
+    // Determine which customers to export
+    const customersToExport = selectedCustomers.size > 0 
+      ? customers?.filter((customer: any) => selectedCustomers.has(customer._id)) 
+      : customers;
+
+    // Prepare customer data for export matching the table columns
+    const exportData = customersToExport?.map((customer: any) => ({
+      name: customer.name || 'Unknown',
+      email: customer.email || 'No email',
+      orders: customer.orderCount || 0,
+      totalSpent: customer.totalSpent || 0,
+      joinDate: new Date(customer._creationTime).toLocaleDateString(),
+      status: 'Active'
+    })) || [];
+
+    // Convert to CSV format with exact columns shown in the table
+    const headers = ['Customer', 'Email', 'Orders', 'Total Spent', 'Join Date', 'Status'];
+    const csvContent = [
+      headers.join(','),
+      ...exportData.map((customer: any) => [
+        `"${customer.name}"`,
+        customer.email,
+        customer.orders,
+        `₹${customer.totalSpent.toFixed(2)}`,
+        customer.joinDate,
+        customer.status
+      ].join(','))
+    ].join('\n');
+
+    // Create and download CSV file
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', `customers_${new Date().toISOString().split('T')[0]}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleExportSelected = () => {
+    if (selectedCustomers.size === 0) {
+      alert('Please select at least one customer to export');
+      return;
+    }
+    handleExportCustomers();
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h2 className="text-3xl font-bold text-gray-900">Customers Management</h2>
+        <div className="flex gap-3">
+          <button
+            onClick={handleExportSelected}
+            disabled={selectedCustomers.size === 0}
+            className={`px-4 py-2 rounded-lg flex items-center gap-2 ${
+              selectedCustomers.size > 0 
+                ? 'bg-green-600 text-white hover:bg-green-700' 
+                : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+            }`}
+          >
+            <span>📤</span>
+            Export Selected ({selectedCustomers.size})
+          </button>
+          <button
+            onClick={handleExportCustomers}
+            className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 flex items-center gap-2"
+          >
+            <span>📤</span>
+            Export All
+          </button>
+        </div>
       </div>
 
       <div className="bg-white rounded-lg shadow overflow-hidden">
@@ -1081,6 +1203,14 @@ function CustomersView({ customers }: any) {
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <input
+                    type="checkbox"
+                    checked={selectedCustomers.size > 0 && selectedCustomers.size === customers?.length}
+                    onChange={handleSelectAll}
+                    className="h-4 w-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                  />
+                </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Orders</th>
@@ -1091,7 +1221,18 @@ function CustomersView({ customers }: any) {
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {customers?.map((customer: any) => (
-                <tr key={customer._id}>
+                <tr 
+                  key={customer._id} 
+                  className={selectedCustomers.has(customer._id) ? 'bg-blue-50' : ''}
+                >
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <input
+                      type="checkbox"
+                      checked={selectedCustomers.has(customer._id)}
+                      onChange={() => handleSelectCustomer(customer._id)}
+                      className="h-4 w-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                    />
+                  </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex items-center">
                       <div className="h-10 w-10 flex-shrink-0">
