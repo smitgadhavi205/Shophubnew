@@ -7,6 +7,7 @@ import { formatPrice } from "../lib/utils";
 import { NavigationContext } from "../App";
 import { RecentlyViewedProducts } from "./RecentlyViewedProducts";
 import { ProductCard } from "./ProductCard";
+import { FlipkartStyleProductListing } from "./FlipkartStyleProductListing";
 
 interface ProductListingProps {
   searchTerm?: string;
@@ -22,6 +23,7 @@ export function ProductListing({ searchTerm = "", category = "" }: ProductListin
   const [sortBy, setSortBy] = useState("relevance");
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(20);
+  const [viewMode, setViewMode] = useState<"grid" | "flipkart">("grid"); // Added view mode toggle
 
   // Get navigation context
   const navigationContext = useContext(NavigationContext);
@@ -227,8 +229,32 @@ export function ProductListing({ searchTerm = "", category = "" }: ProductListin
                   Showing {startIndex + 1}-{Math.min(startIndex + itemsPerPage, sortedProducts.length)} of {sortedProducts.length} products
                 </span>
               </div>
-              
+  
               <div className="flex items-center gap-3 md:gap-4">
+                {/* View Mode Toggle */}
+                <div className="flex items-center border border-gray-300 rounded-md">
+                  <button
+                    onClick={() => setViewMode("grid")}
+                    className={`px-2 py-1 md:px-3 md:py-1.5 text-xs md:text-sm ${
+                      viewMode === "grid" 
+                        ? "bg-blue-600 text-white" 
+                        : "text-gray-600 hover:bg-gray-50"
+                    }`}
+                  >
+                    Grid View
+                  </button>
+                  <button
+                    onClick={() => setViewMode("flipkart")}
+                    className={`px-2 py-1 md:px-3 md:py-1.5 text-xs md:text-sm ${
+                      viewMode === "flipkart" 
+                        ? "bg-blue-600 text-white" 
+                        : "text-gray-600 hover:bg-gray-50"
+                    }`}
+                  >
+                    Detailed View
+                  </button>
+                </div>
+                
                 {/* Sort By */}
                 <select
                   value={sortBy}
@@ -267,7 +293,7 @@ export function ProductListing({ searchTerm = "", category = "" }: ProductListin
                   Clear All Filters
                 </button>
               </div>
-            ) : (
+            ) : viewMode === "grid" ? (
               <>
                 {/* Product List - Grid Layout */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6">
@@ -334,6 +360,12 @@ export function ProductListing({ searchTerm = "", category = "" }: ProductListin
                   </div>
                 )}
               </>
+            ) : (
+              /* Flipkart Style Product Listing */
+              <FlipkartStyleProductListing 
+                searchTerm={localSearchTerm} 
+                category={selectedCategory} 
+              />
             )}
           </div>
         </div>

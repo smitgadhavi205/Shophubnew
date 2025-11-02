@@ -17,15 +17,13 @@ import { SearchResults } from "./components/SearchResults";
 import { ProductListing } from "./components/ProductListing";
 import { AuthModal } from "./components/AuthModal";
 import { ProductDetail } from "./components/ProductDetail";
-import { ImageFitDemo } from "./components/ImageFitDemo";
-import { EnhancedProductCardDemo } from "./components/EnhancedProductCardDemo";
-import { HorizontalProductListing } from "./components/HorizontalProductListing";
+
 import React from "react";
 
 // Create a context for navigation
 export const NavigationContext = React.createContext<{
-  currentView: 'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product' | 'productListing' | 'imageFitDemo' | 'enhancedProductCardDemo' | 'horizontalProductListing';
-  setCurrentView: React.Dispatch<React.SetStateAction<'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product' | 'productListing' | 'imageFitDemo' | 'enhancedProductCardDemo' | 'horizontalProductListing'>>;
+  currentView: 'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product' | 'productListing';
+  setCurrentView: React.Dispatch<React.SetStateAction<'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product' | 'productListing'>>;
   setSearchTerm: React.Dispatch<React.SetStateAction<string>>;
   setSelectedCategory: React.Dispatch<React.SetStateAction<string | null>>;
   setSelectedProductId: React.Dispatch<React.SetStateAction<string | null>>;
@@ -38,7 +36,7 @@ export const useNavigate = () => {
   if (!context) {
     throw new Error('useNavigate must be used within a NavigationProvider');
   }
-  return (view: 'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product' | 'productListing' | 'imageFitDemo' | 'enhancedProductCardDemo' | 'horizontalProductListing', params?: { searchTerm?: string; categoryName?: string; searchQuery?: string; productId?: string }) => {
+  return (view: 'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product' | 'productListing', params?: { searchTerm?: string; categoryName?: string; searchQuery?: string; productId?: string }) => {
     context.setCurrentView(view);
     if (params?.searchTerm !== undefined) {
       context.setSearchTerm(params.searchTerm);
@@ -56,7 +54,7 @@ export const useNavigate = () => {
 };
 
 export default function App() {
-  const [currentView, setCurrentView] = useState<'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product' | 'productListing' | 'imageFitDemo' | 'enhancedProductCardDemo' | 'horizontalProductListing'>('catalog');
+  const [currentView, setCurrentView] = useState<'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product' | 'productListing'>('catalog');
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
@@ -108,7 +106,7 @@ export default function App() {
   return (
     <NavigationContext.Provider value={{ 
       currentView, 
-      setCurrentView: setCurrentView as React.Dispatch<React.SetStateAction<'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product' | 'productListing' | 'imageFitDemo' | 'enhancedProductCardDemo' | 'horizontalProductListing'>>, 
+      setCurrentView: setCurrentView as React.Dispatch<React.SetStateAction<'catalog' | 'cart' | 'profile' | 'orders' | 'wishlist' | 'admin' | 'support' | 'category' | 'search' | 'product' | 'productListing'>>, 
       setSearchTerm, 
       setSelectedCategory, 
       setSelectedProductId, 
@@ -213,24 +211,6 @@ export default function App() {
                         Support
                       </button>
                       <div className="border-t border-gray-200 my-1"></div>
-                      <button
-                        onClick={() => setCurrentView('enhancedProductCardDemo')}
-                        className="flex items-center gap-3 w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
-                      >
-                        <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-                          <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-                        </svg>
-                        Enhanced Product Card Demo
-                      </button>
-                      <button
-                        onClick={() => setCurrentView('horizontalProductListing')}
-                        className="flex items-center gap-3 w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
-                      >
-                        <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-                          <path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/>
-                        </svg>
-                        Horizontal Product Listing
-                      </button>
                       <div className="px-4 py-2">
                         <SignOutButton className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded transition-colors" />
                       </div>
@@ -366,17 +346,7 @@ export default function App() {
           />
         )}
         
-        {currentView === 'imageFitDemo' && (
-          <ImageFitDemo />
-        )}
 
-        {currentView === 'enhancedProductCardDemo' && (
-          <EnhancedProductCardDemo />
-        )}
-
-        {currentView === 'horizontalProductListing' && (
-          <HorizontalProductListing />
-        )}
       </main>
       
       {/* Footer */}

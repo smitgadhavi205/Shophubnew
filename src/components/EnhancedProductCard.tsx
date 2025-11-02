@@ -17,7 +17,7 @@ interface Product {
   inventory: number;
   category: string;
   specifications?: {
-    [key: string]: string;
+    [key: string]: string | string[];
   };
   features?: string[];
   colors?: string[];
@@ -101,12 +101,15 @@ export function EnhancedProductCard({
   };
 
   // Format specifications for display
-  const formatSpecification = (key: string, value: string) => {
+  const formatSpecification = (key: string, value: string | string[]) => {
     const formattedKey = key
       .replace(/([A-Z])/g, ' $1')
       .replace(/^./, str => str.toUpperCase());
-    
-    return `${formattedKey}: ${value}`;
+  
+    // Handle array values
+    const formattedValue = Array.isArray(value) ? value.join(', ') : value;
+  
+    return `${formattedKey}: ${formattedValue}`;
   };
 
   return (
