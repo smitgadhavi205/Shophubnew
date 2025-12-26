@@ -132,8 +132,9 @@ const SearchAutocomplete: React.FC = () => {
     setSelectedIndex(-1);
     setSearchTerm('');
     
-    // Navigate to search results page
-    navigate(`/search?q=${encodeURIComponent(term)}`);
+    // Open search results in a new tab
+    const url = `/search?q=${encodeURIComponent(term)}`;
+    window.open(`${window.location.origin}${url}`, '_blank');
   };
   
   const handleSuggestionClick = (suggestion: Suggestion) => {
@@ -146,20 +147,27 @@ const SearchAutocomplete: React.FC = () => {
     // Track click analytics (mock implementation)
     console.log('Suggestion clicked:', suggestion);
     
+    let url = '';
+
     // Navigate based on suggestion type
     if (suggestion.type === 'category') {
       // For category suggestions, navigate to category page
       const categoryName = suggestion.action.split('/').pop() || '';
-      navigate(`/category/${encodeURIComponent(categoryName)}`);
+      url = `/category/${encodeURIComponent(categoryName)}`;
     } else if (suggestion.type === 'action' && suggestion.action === '/browse/history') {
       // For browse history action
       // This would be implemented based on actual browsing history
       console.log('Resume browsing action');
+      return;
     } else {
       // For search suggestions, navigate to search results
       const searchParams = new URLSearchParams(suggestion.action.split('?')[1]);
       const query = searchParams.get('q') || '';
-      navigate(`/search?q=${encodeURIComponent(query)}`);
+      url = `/search?q=${encodeURIComponent(query)}`;
+    }
+
+    if (url) {
+      window.open(`${window.location.origin}${url}`, '_blank');
     }
   };
   
@@ -291,11 +299,11 @@ const SearchAutocomplete: React.FC = () => {
   
   return (
     <div className="relative w-full" ref={dropdownRef}>
-      <div className="flex bg-white rounded-sm shadow-sm">
+      <div className="flex bg-white rounded-full shadow-md border border-gray-100 overflow-hidden transition-all duration-300 focus-within:shadow-lg focus-within:border-blue-300">
         <input
           ref={inputRef}
           type="text"
-          placeholder="Search for products, brands and more"
+          placeholder="Search for products, brands and more..."
           value={searchTerm}
           onChange={(e) => {
             setSearchTerm(e.target.value);
@@ -308,11 +316,11 @@ const SearchAutocomplete: React.FC = () => {
               handleSearch(searchTerm);
             }
           }}
-          className="flex-1 px-4 py-3 text-sm focus:outline-none rounded-l-sm"
+          className="flex-1 px-6 py-3 text-sm focus:outline-none text-gray-700 placeholder-gray-400"
         />
         <button 
-          className="bg-[#2563eb] px-4 py-3 text-white hover:bg-[#1d4ed8] transition-colors rounded-r-sm flex items-center justify-center font-bold"
-          style={{ minWidth: '56px', width: '56px', height: '48px' }}
+          className="bg-blue-600 px-6 py-3 text-white hover:bg-blue-700 transition-colors flex items-center justify-center font-bold"
+          style={{ minWidth: '56px', height: '48px' }}
           onClick={() => handleSearch(searchTerm)}
         >
           <SearchIcon />
@@ -320,7 +328,7 @@ const SearchAutocomplete: React.FC = () => {
       </div>
 
       {isOpen && (
-        <div className="absolute top-full left-0 right-0 mt-1 bg-white rounded-md shadow-lg border border-gray-200 z-50 animate-fadeIn">
+        <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-xl shadow-xl border border-gray-100 z-50 animate-fadeIn overflow-hidden">
           {isLoading ? (
             <div className="px-4 py-3 text-gray-700 flex items-center">
               <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-300 mr-2"></div>

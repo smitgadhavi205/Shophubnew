@@ -359,8 +359,8 @@ export function ResponsiveFooter() {
   ];
 
   return (
-    <footer className="bg-[#2C3E50] text-white">
-      <div className="px-4 py-6 sm:px-6 md:px-8 lg:px-20">
+    <footer className="bg-gray-900 text-white">
+      <div className="px-4 py-10 sm:px-6 md:px-8 lg:px-20">
         {/* Main Footer Content */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-8">
           {footerSections.map((section) => (
@@ -370,15 +370,15 @@ export function ResponsiveFooter() {
             >
               {/* Section Header with Accordion Toggle for Mobile */}
               <div 
-                className="flex justify-between items-center cursor-pointer md:cursor-default"
+                className="flex justify-between items-center cursor-pointer md:cursor-default pb-2 md:pb-0 border-b md:border-none border-gray-800"
                 onClick={() => toggleSection(section.section_name)}
               >
-                <h3 className="text-base sm:text-lg font-semibold">
+                <h3 className="text-base sm:text-lg font-bold tracking-wide">
                   {section.section_name}
                 </h3>
                 {section.mobile_behavior.includes("Collapsible") && (
                   <button 
-                    className="md:hidden focus:outline-none"
+                    className="md:hidden focus:outline-none text-gray-400 hover:text-white"
                     aria-label={`Toggle ${section.section_name} section`}
                   >
                     <svg 
@@ -411,7 +411,7 @@ export function ResponsiveFooter() {
                 {section.items.map((item, index) => (
                   <div key={index} className="space-y-2">
                     {item.type === "text" && (
-                      <p className="text-sm sm:text-base text-gray-300">
+                      <p className="text-sm sm:text-base text-gray-400 leading-relaxed">
                         {item.content}
                       </p>
                     )}
@@ -428,16 +428,16 @@ export function ResponsiveFooter() {
                             window.dispatchEvent(event);
                           }
                         }}
-                        className={`block text-sm sm:text-base hover:text-blue-300 transition-colors ${
+                        className={`block text-sm sm:text-base hover:text-blue-400 transition-colors ${
                           item.highlight 
                             ? 'text-blue-400 font-medium' 
-                            : 'text-gray-300'
+                            : 'text-gray-400'
                         }`}
                       >
                         {item.label}
                         {item.badge && (
                           <span 
-                            className="ml-2 px-2 py-0.5 text-xs rounded-full"
+                            className="ml-2 px-2 py-0.5 text-xs rounded-full font-bold"
                             style={{ backgroundColor: item.badge_color }}
                           >
                             {item.badge}
@@ -562,13 +562,13 @@ export function ResponsiveFooter() {
         </div>
 
         {/* Bottom Bar */}
-        <div className="mt-8 pt-6 border-t border-gray-700">
-          <div className="flex flex-col md:flex-row justify-between items-center gap-4">
+        <div className="mt-12 pt-8 border-t border-gray-800">
+          <div className="flex flex-col md:flex-row justify-between items-center gap-6">
             {bottomBarItems.map((item, index) => (
               <div key={index} className="text-center md:text-left w-full md:w-auto">
                 {item.type === "copyright" && (
                   <p 
-                    className="text-gray-400"
+                    className="text-gray-500"
                     style={{ 
                       fontSize: isMobile ? item.font_size_mobile : item.font_size_desktop,
                       color: item.color
@@ -579,12 +579,12 @@ export function ResponsiveFooter() {
                 )}
 
                 {item.type === "legal_links" && (
-                  <div className="flex flex-wrap justify-center md:justify-start gap-2 md:gap-4">
+                  <div className="flex flex-wrap justify-center md:justify-start gap-4 md:gap-6">
                     {item.links?.map((link, linkIndex) => (
                       <div key={linkIndex} className="flex items-center">
                         <a 
                           href={link.url} 
-                          className="text-gray-400 hover:text-white transition-colors"
+                          className="text-gray-500 hover:text-white transition-colors"
                           style={{ 
                             fontSize: isMobile ? item.font_size_mobile : item.font_size_desktop,
                             color: item.color
@@ -594,7 +594,7 @@ export function ResponsiveFooter() {
                         </a>
                         {linkIndex < (item.links?.length || 0) - 1 && (
                           <span 
-                            className="mx-1" 
+                            className="mx-1 hidden"
                             style={{ color: item.color }}
                           >
                             {item.separator}
@@ -608,7 +608,7 @@ export function ResponsiveFooter() {
                 {item.type === "payment_methods" && (
                   <div className="flex flex-col items-center md:items-start">
                     <span 
-                      className="text-gray-400 mb-2"
+                      className="text-gray-500 mb-2 text-xs font-semibold uppercase tracking-wider"
                       style={{ 
                         fontSize: isMobile ? item.font_size_mobile : item.font_size_desktop,
                         color: item.color
@@ -620,14 +620,14 @@ export function ResponsiveFooter() {
                       {item.icons?.map((icon, iconIndex) => (
                         <div 
                           key={iconIndex} 
-                          className="bg-gray-700 rounded p-1"
+                          className="bg-gray-800 rounded p-1"
                           style={{ 
                             height: isMobile ? item.icon_height_mobile : item.icon_height_desktop,
                             filter: item.grayscale ? 'grayscale(100%)' : 'none'
                           }}
                         >
-                          <div className="bg-gray-400 rounded w-8 h-full flex items-center justify-center">
-                            <span className="text-xs text-gray-600">{icon}</span>
+                          <div className="bg-gray-400 rounded w-8 h-full flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity">
+                            <span className="text-[10px] text-gray-800 font-bold">{icon.charAt(0).toUpperCase()}</span>
                           </div>
                         </div>
                       ))}
